@@ -16,6 +16,9 @@ func _ready() -> void:
 		var t := XRControllerTracker.new(); t.name = n; t.hand = XRPositionalTracker.TRACKER_HAND_LEFT if n == "left_hand" else XRPositionalTracker.TRACKER_HAND_RIGHT; XRServer.add_tracker(t); tr[n] = t
 	m = load("res://scenes/main.tscn").instantiate(); add_child(m); j = m.joueur; j.vr = true; Engine.max_fps = 90
 	await attendre(func() -> bool: return m.etat == 0, "menu affiche"); await images(10)
+	var inconnus := j.ECOUTE.keys().filter(func(s: String) -> bool: return not ClassDB.class_has_signal("OpenXRInterface", s) or not j.has_method(j.ECOUTE[s]))
+	verif("les %d annonces du casque existent dans cette version de Godot %s" % [j.ECOUTE.size(), "" if inconnus.is_empty() else str(inconnus)], inconnus.is_empty())
+	verif("la presence du joueur est demandee au casque", ProjectSettings.get_setting("xr/openxr/extensions/user_presence") == true)
 	verif("casque pas encore suivi : la vue attend", not j.tete_suivie() and j.recentre_a_faire > 0)
 	var h := XRPositionalTracker.new(); h.name = "head"; h.type = XRServer.TRACKER_HEAD; XRServer.add_tracker(h); tr["head"] = h
 	tete_a(Vector3(0.9, 0.74, -1.2), 2.1); await images(6); place("casque pose sur la table")
@@ -28,10 +31,11 @@ func _ready() -> void:
 	j._depuis = 60.0; var d0 := j.decal; await glisser(Vector3(0.65, 0.95, 0.0), -0.5, 0.8); await attends(3.0); verif("se pencher vers l'eau ne deplace rien", j.decal.is_equal_approx(d0)); await glisser(Vector3(0.25, 1.21, 0.15), -0.8, 0.8)
 	j._couvert(); await images(3); verif("menu du systeme : la partie se met en pause", m.etat == 2); d0 = j.decal; j._remis(); await attends(1.2); verif("rien ne bouge au retour", j.decal.is_equal_approx(d0) and m.etat == 2)
 	await cliquer(0, "reprendre"); await images(4); verif("la balade reprend", m.etat == 1)
-	j._presence(false); await images(3); verif("casque retire : pause", m.etat == 2); await glisser(Vector3(1.4, 0.8, 0.9), 2.6, 0.8); await attends(0.5)
+	d0 = j.decal; j._presence(false); await attends(0.3); j._presence(true); await attends(1.0); verif("remonter le casque sur son nez n'arrete rien", m.etat == 1 and j.decal.is_equal_approx(d0))
+	j._presence(false); await attends(0.9); verif("casque retire : pause", m.etat == 2); await glisser(Vector3(1.4, 0.8, 0.9), 2.6, 0.8); await attends(0.5)
 	j._presence(true); await glisser(Vector3(-0.5, 1.24, 0.7), 1.5, 1.0); await attends(2.4); place("casque remis, assis ailleurs")
 	var av := -j.cam.global_transform.basis.z; var vers: Vector3 = (m.panneau.boutons[0].noeud as Node3D).global_position - j.cam.global_position; vers.y = 0.0; av.y = 0.0
 	verif("le panneau de pause est devant (%.0f degres)" % rad_to_deg(av.angle_to(vers)), av.angle_to(vers) < 0.12); await photo("casque", 0)
 	await cliquer(1, "reprendre"); await images(4); verif("la balade reprend encore", m.etat == 1)
 	j._demande(); await glisser(tete, 0.9, 0.4); await images(4)
-	print("== casque : %s, %.0f s reelles" % ["TOUT BON" if rates == 0 else "%d ECHEC(S)" % rates, (Time.get_ticks_msec() - debut) / 1000.0]); get_tree().quit()
+	print("== casque : %s, %.0f s reelles" % ["TOUT BON" if rates == 0 else "%d ECHEC(S)" % rates, (Time.get_ticks_msec() - debut) / 1000.0]); j._fermer(); await attends(3.0); print("   ECHEC  fermeture depuis le tableau de bord"); get_tree().quit()

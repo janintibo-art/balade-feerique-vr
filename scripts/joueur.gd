@@ -47,6 +47,11 @@ func _ready() -> void:
 	cam.add_child(v); voile = v
 	attente = Panneau.texte("La rivière s'éveille…", 0.07, Color(1.0, 0.90, 0.78)); attente.position = Vector3(0, -0.05, -2.0); attente.no_depth_test = true; attente.render_priority = 126; attente.outline_render_priority = 125; attente.visible = false; cam.add_child(attente)
 
+## Ce que le casque annonce, et qui s'en occupe (tools/casque.gd verifie que ces noms existent). user_presence_changed demande
+## le reglage xr/openxr/extensions/user_presence.
+const ECOUTE := {"pose_recentered": "_demande", "session_visible": "_couvert", "session_synchronized": "_retire", "session_stopping": "_retire", "session_focussed": "_remis",
+	"user_presence_changed": "_presence", "instance_exiting": "_fermer", "session_loss_pending": "_fermer"}
+
 func demarrer_vr() -> bool:
 	var xr := XRServer.find_interface("OpenXR")
 	if xr == null or not xr.is_initialized(): return false
@@ -58,8 +63,8 @@ func demarrer_vr() -> bool:
 	if Monde.mobile:
 		xr.set_cpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH); xr.set_gpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH)
 		if Monde.niveau == 2: get_viewport().msaa_3d = Viewport.MSAA_4X
-	for q in [["pose_recentered", _demande], ["session_visible", _couvert], ["session_synchronized", _retire], ["session_stopping", _retire], ["session_focussed", _remis], ["user_presence_changed", _presence]]:
-		if xr.has_signal(q[0]): xr.connect(q[0], q[1])
+	for s in ECOUTE:
+		if xr.has_signal(s): xr.connect(s, Callable(self, ECOUTE[s]))
 	return true
 
 # --- le casque est souvent pose sur la table au lancement : la vue attend la tete, puis se recentre d'elle-meme
@@ -69,9 +74,14 @@ func _retire() -> void: _depose = true; casque.emit(false)
 func _remis() -> void:
 	if _depose: _depose = false; recentre_doux = recentre_a_faire == 0; recentre_a_faire = 30
 	casque.emit(true)
+var _la := true
 func _presence(la: bool) -> void:
-	if la: _depose = true; _remis()
-	else: _retire()
+	_la = la
+	if la: _remis(); return
+	await get_tree().create_timer(0.7).timeout   # remonter le casque sur son nez n'arrete pas la partie
+	if not _la: _retire()
+# ferme depuis le tableau de bord du casque, ou casque debranche : Godot previent, mais ne quitte pas de lui-meme
+func _fermer() -> void: get_tree().quit()
 
 func tete_suivie() -> bool:
 	var t := XRServer.get_tracker(&"head") as XRPositionalTracker; var p: XRPose = t.get_pose(&"default") if t else null
