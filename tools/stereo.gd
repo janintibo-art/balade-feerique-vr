@@ -25,6 +25,10 @@ func _ready() -> void:
 			elif f == "ombre": m.monde.soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; m.monde.soleil.directional_shadow_max_distance = 60.0; RenderingServer.directional_shadow_atlas_set_size(2048, true)
 			elif f == "lueur": m.monde.env.glow_enabled = false
 			elif f.begins_with("echelle"): get_viewport().scaling_3d_scale = float(f.get_slice("=", 1))
+			elif f.begins_with("sans="): # cacher une famille d'objets : sans=Eau, sans=Arbres..., sans=tout
+				for n in m.monde.get_node("Decor").get_children(): if n is Node3D and (f == "sans=tout" or String(n.name).begins_with(f.trim_prefix("sans="))): n.visible = false
+				if f == "sans=tout": for n in m.get_children(): if n is Node3D and n != j: n.visible = false
+				if f == "sans=ciel": m.monde.env.background_mode = Environment.BG_COLOR
 		for i in 60: await get_tree().process_frame
 		var g := 0.0; var c := 0.0; var pire := 0.0; var n := 240; var t0 := Time.get_ticks_usec()
 		for i in n:
