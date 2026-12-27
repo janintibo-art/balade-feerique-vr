@@ -33,16 +33,18 @@ func normales() -> void:
 		for q in 3: n[i[t + q]] += f
 	for k in n.size(): n[k] = n[k].normalized()
 
-func tube(pts: Array, rayons: Array, cotes: int, col: Color) -> void:
+## Tube ; repere : une direction que le trace ne suit jamais (l'axe d'un cercle, la normale d'une courbe plane).
+func tube(pts: Array, rayons: Array, cotes: int, col: Color, repere := Vector3(0.31, 0.1, 0.94)) -> void:
 	var prev: Array = []
 	for k in pts.size():
 		var dir: Vector3 = (pts[mini(k + 1, pts.size() - 1)] - pts[maxi(k - 1, 0)]).normalized()
-		var a := dir.cross(Vector3(0.31, 0.1, 0.94)).normalized(); var b := dir.cross(a)
+		var a := dir.cross(repere).normalized(); var b := dir.cross(a)
+		var i0 := maxi(k - 1, 0); var i1 := mini(k + 1, pts.size() - 1); var pente: float = (rayons[i1] - rayons[i0]) / maxf(pts[i1].distance_to(pts[i0]), 0.00001)
 		var ring: Array = []
 		for q in cotes + 1:
 			var an := TAU * q / cotes
 			var r := a * cos(an) + b * sin(an)
-			ring.append(p(pts[k] + r * rayons[k], r, Vector2(float(q) / cotes, k), col))
+			ring.append(p(pts[k] + r * rayons[k], (r - dir * pente).normalized(), Vector2(float(q) / cotes, k), col))
 		if k > 0:
 			for q in cotes: quad(prev[q], ring[q], ring[q + 1], prev[q + 1])
 		prev = ring

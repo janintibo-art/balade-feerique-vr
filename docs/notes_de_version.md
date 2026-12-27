@@ -9,6 +9,8 @@
 - Mode Balade : les quatre promenades d'origine, toujours sans chrono.
 - Les arbres, les falaises et l'aurore se reflètent dans l'eau (version PC).
 - L'eau vive est redessinée : crêtes blanches, dentelle d'écume, grandes chutes et brume à leur pied.
+- Les bateaux sont décorés : branches de cerisier sur le kayak, canoë en lames de cèdre, raft à coutures et lotus peint. Les gants et les pagaies sont redessinés.
+- Les manettes Index, Vive, Windows Mixed Reality, Cosmos et Focus 3 sont maintenant déclarées, en plus de celles des Quest et des Pico.
 - Sur PC, le jeu adapte seul la finesse de l'image pour rester fluide avec une carte graphique moins puissante.
 - Les bateaux tournent mieux quand on pagaie d'un seul côté ou au stick.
 - Le panneau d'arrivée reste devant soi quand le bateau glisse encore.
