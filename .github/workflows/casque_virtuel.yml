@@ -1,0 +1,70 @@
+name: Essai avec un casque virtuel
+
+# Lance le jeu dans une vraie séance OpenXR : Monado (moteur OpenXR libre) fournit un casque et deux manettes virtuels,
+# et le processeur dessine à la place de la carte graphique.
+on:
+  push:
+    branches: [essai-casque]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  monado:
+    name: Monado
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Monado, Vulkan logiciel et écran virtuel
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates curl unzip git procps \
+            monado-service libopenxr1-monado mesa-vulkan-drivers vulkan-tools xvfb xauth libgl1 libegl1 libfontconfig1 libx11-6 libxext6 \
+            libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libdbus-1-3 libwayland-client0 libasound2t64 libpulse0 libudev1 > /tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; exit 1; }
+          dpkg -l monado-service libopenxr1-monado mesa-vulkan-drivers | tail -3
+          ls /usr/share/openxr/1 /usr/share/vulkan/icd.d
+
+      - uses: actions/checkout@v6
+
+      - name: Godot
+        run: |
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q -o /tmp/godot.zip -d /opt && mv "/opt/Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot && chmod +x /usr/local/bin/godot
+          godot --headless --version
+
+      - name: Import du projet
+        run: |
+          godot --headless --xr-mode off --path . --import > /tmp/import.txt 2>&1 || godot --headless --xr-mode off --path . --import > /tmp/import.txt 2>&1
+          tail -3 /tmp/import.txt
+
+      - name: Le jeu dans le casque virtuel
+        run: |
+          mkdir -p journaux captures /tmp/xdg && chmod 700 /tmp/xdg
+          export XDG_RUNTIME_DIR=/tmp/xdg XRT_COMPOSITOR_NULL=1 SIMULATED_ENABLE=1 SIMULATED_LEFT=wmr SIMULATED_RIGHT=wmr XRT_NO_STDIN=1
+          export VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1) LIBGL_ALWAYS_SOFTWARE=1
+          vulkaninfo --summary 2>/dev/null | grep -E "deviceName|apiVersion" || true
+          monado-service > journaux/monado.txt 2>&1 &
+          sleep 4
+          export XR_RUNTIME_JSON=$(ls /usr/share/openxr/1/openxr_monado*.json | head -1)
+          code=0
+          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --audio-driver Dummy --resolution 640x360 --quit-after 200000 res://tools/vrai_casque.tscn -- kayak canyoning > journaux/jeu.txt 2>&1 || code=$?
+          echo "--- jeu (sortie $code)"; grep -v "^$" journaux/jeu.txt | head -150
+          echo "--- Monado"; tail -40 journaux/monado.txt
+          grep -q "casque virtuel : TOUT BON" journaux/jeu.txt
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: casque-virtuel
+          path: |
+            journaux/*
+            captures/*.png
+          if-no-files-found: warn
