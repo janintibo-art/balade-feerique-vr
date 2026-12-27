@@ -4,7 +4,8 @@ name: Essai avec un casque virtuel
 # et le processeur dessine à la place de la carte graphique.
 on:
   push:
-    branches: [essai-casque]
+    branches: [main]
+    paths-ignore: ['docs/**', 'README.md']
   workflow_dispatch:
 
 permissions:

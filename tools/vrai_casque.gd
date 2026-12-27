@@ -11,6 +11,12 @@ func attendre(f: Callable, quoi: String, patience := 300.0) -> void:
 	while not f.call() and secondes() - t < patience: await get_tree().process_frame
 	verif("%s (%.1f s)" % [quoi, secondes() - t], f.call())
 func fin() -> void:
+	var f := OS.get_environment("FIN")
+	if f == "range": m.queue_free()
+	if f in ["sans_xr", "arret"]: get_viewport().use_xr = false
+	for i in 10: await get_tree().process_frame
+	if f == "arret": xr.uninitialize()
+	for i in 5: await get_tree().process_frame
 	print("== casque virtuel : %s, %.0f s" % ["TOUT BON" if rates == 0 else "%d ECHEC(S)" % rates, secondes()]); get_tree().quit(0 if rates == 0 else 1)
 func ecart() -> float: return j.cam.global_position.distance_to(j.base.origin)
 func biais() -> float: return absf(wrapf(j.cam.global_transform.basis.get_euler().y - j.base.basis.get_euler().y, -PI, PI))
@@ -46,6 +52,7 @@ func place(quoi: String) -> void:
 	var b := j.base.affine_inverse(); var g: Vector3 = b * j.manettes[0].global_position; var d: Vector3 = b * j.manettes[1].global_position
 	print("      %s : tete a %.0f mm et %.0f degres du siege, mains %.2v et %.2v" % [quoi, ecart() * 1000.0, rad_to_deg(biais()), g, d])
 	verif("%s : tete a sa place" % quoi, ecart() < 0.30 and biais() < 0.5); verif("%s : mains devant soi, la gauche a gauche" % quoi, g.x < d.x and g.z < -0.1 and d.z < -0.1 and g.y < 0.2 and g.y > -1.0)
+	if OS.get_environment("SANS_PHOTO") != "": return
 	# une image plus fine, le temps de la capture de l'ecran (elle montre l'oeil gauche) : le moteur refait ses images en pleine seance
 	xr.render_target_size_multiplier = 2.5; for i in 4: await get_tree().process_frame
 	print("PHOTO ", quoi, " ", xr.get_render_target_size()); var t := secondes()

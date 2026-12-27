@@ -97,6 +97,54 @@ func _charger(cle: String) -> void:
 		sons.brancher_cascades(pts); sons.ambiance(cle)
 	vie = Vie.new(); add_child(vie); vie.preparer(monde); vie.lotus_ouvert.connect(_lotus); joueur.attente.visible = false
 
+## La premiere fois qu'un effet est dessine, la puce du Quest doit le preparer, et l'image se fige. On dessine donc un objet de
+## chaque sorte derriere le voile noir, meme loin ou dans le dos, avec les gerbes, les lotus et la medaille qui ne viendront que plus
+## tard ; une fois sans lampe, une fois a la lueur du lampion s'il y en a un, car ce sont deux programmes. (Sur PC, Godot s'en charge.)
+static var _prets := {}   # parcours deja prepares, et matieres gardees en memoire pour qu'elles le restent
+func _preparer_effets() -> void:
+	var ici := monde.cle + mode
+	if not Monde.mobile or _prets.has(ici): return
+	_prets[ici] = true; joueur.attente.visible = true
+	await get_tree().process_frame   # ce que l'on vient de ranger (le ponton du menu) est encore la jusqu'a la fin de l'image
+	var modeles := [Eclats.gouttes(8, Vector3.UP, 30.0, 0.1, 4.0), Eclats.brume(4, Vector3.UP, 0.1, 0.5, 4.0), Formes.medaille(METAUX[0])]
+	for n: Node3D in modeles: add_child(n); n.position = Vector3(0, -400, 0)
+	for p: GPUParticles3D in modeles.slice(0, 2): p.emitting = true
+	vie._gerbe(Vector3(0, -400, 0))
+	var vus := {}; var forces := []; var lampes := find_children("*", "OmniLight3D", true, false).filter(func(l: Node3D) -> bool: return l.is_visible_in_tree())
+	for n: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if not n.is_visible_in_tree(): continue
+		var neuf := false
+		for q: Array in _sortes(n): if not vus.has(q[0]): vus[q[0]] = true; _prets[q[0]] = q[1]; neuf = true
+		if neuf: forces.append([n, n.extra_cull_margin, n.visibility_range_begin, n.visibility_range_end]); n.extra_cull_margin = 16000.0; n.visibility_range_begin = 0.0; n.visibility_range_end = 0.0
+	for l in lampes: l.visible = false
+	for i in 4: await get_tree().process_frame
+	for l in lampes: l.visible = true
+	if lampes.size(): for i in 3: await get_tree().process_frame
+	for f in forces: if is_instance_valid(f[0]): f[0].extra_cull_margin = f[1]; f[0].visibility_range_begin = f[2]; f[0].visibility_range_end = f[3]
+	for n in modeles: n.queue_free()
+	joueur.attente.visible = false
+
+## Ce qui oblige la puce graphique a preparer un programme de plus : [cle, matiere a garder].
+static func _sortes(n: GeometryInstance3D) -> Array:
+	var ms := []; var gr := "seul "
+	if n is MultiMeshInstance3D: gr = "foule "
+	if n.material_override: ms.append(n.material_override)
+	elif n is GPUParticles3D or n is MultiMeshInstance3D or n is MeshInstance3D:
+		var me: Mesh = n.draw_pass_1 if n is GPUParticles3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else (n.mesh if n is MeshInstance3D else null))
+		if me: for k in me.get_surface_count(): ms.append(n.get_active_material(k) if n is MeshInstance3D else me.surface_get_material(k))
+	else: return [["%s %s %s %s" % [n.get_class(), n.get("no_depth_test"), n.get("billboard"), n.get("shaded")], true]]
+	var l := []
+	if n is GPUParticles3D: gr = "jet "; l.append(["mouvement " + _traits(n.process_material, ["emission_shape", "color_ramp", "scale_curve", "damping_max", "inherit_velocity_ratio", "turbulence_enabled"]), n.process_material])
+	for ma: Material in ms:
+		if ma is ShaderMaterial: l.append([gr + str(ma.shader.get_rid().get_id()), ma.shader])
+		elif ma: l.append([gr + _traits(ma, ["transparency", "blend_mode", "cull_mode", "depth_draw_mode", "no_depth_test", "shading_mode", "diffuse_mode", "specular_mode", "vertex_color_use_as_albedo", "vertex_color_is_srgb", "albedo_texture", "normal_enabled", "emission_enabled", "emission_texture", "roughness_texture", "metallic_texture", "rim_enabled", "clearcoat_enabled", "billboard_mode", "billboard_keep_scale", "uv1_triplanar", "texture_filter", "texture_repeat", "disable_fog", "disable_receive_shadows", "proximity_fade_enabled", "distance_fade_mode", "grow"]), ma])
+	return l
+
+static func _traits(r: Resource, noms: Array) -> String:
+	var t := ""
+	for k in noms: var v: Variant = r.get(k); t += ("oui," if v is Resource else str(v) + ",")
+	return t
+
 func _menu() -> void:
 	etat = Etat.CHARGE; await _noir(); _nettoyer(); mode = ""; bulle.visible = false; joueur.tunnel = 0.0
 	await _charger("kayak")
@@ -107,8 +155,8 @@ func _menu() -> void:
 	for q in [[Formes.kayak(), Vector3(-2.9, 0.02, -0.9), 0.12], [Formes.canoe(), Vector3(3.0, 0.02, -1.0), -0.10], [Formes.raft(), Vector3(4.9, 0.02, 0.6), -0.35]]:
 		var n: Node3D = q[0]; n.position = q[1]; n.rotation.y = q[2]; decor_menu.add_child(n)
 	joueur.placer(Transform3D(Basis(Vector3.UP, cap), decor_menu.global_transform * Vector3(0, 0.44 + 1.60, 0.55)))
-	joueur.recentrer(true)
-	_panneau_menu(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_panneau_menu(); await _preparer_effets()
+	joueur.recentrer(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	joueur.fondu_cible = 0.0; etat = Etat.MENU; joueur.veille = Joueur.Veille.MENU
 
 func _panneau_menu() -> void:
@@ -151,7 +199,7 @@ func _lancer(cle: String) -> void:
 	if monde.b.get("extreme", false):
 		course = Course.new(); add_child(course); course.preparer(R, m, vie_couleur()); course.compte.connect(_compte); course.porte.connect(_porte)
 		if bateau: course.fixer(bateau.coque, CADRANS[m]); bateau.tenu = true; bateau.envol.connect(func() -> void: sons.jouer("envol", null, 0.55, randf_range(0.9, 1.1))); bateau.retombee.connect(_gerbe); _creer_embruns()
-	joueur.recentrer(true)
+	await _preparer_effets(); joueur.recentrer(true)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not joueur.vr and auto == Vector2.ZERO else Input.MOUSE_MODE_VISIBLE
 	joueur.fondu_cible = 0.0; etat = Etat.JEU; joueur.veille = Joueur.Veille.JEU
 	var gestes := {

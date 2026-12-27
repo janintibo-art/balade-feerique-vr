@@ -1,0 +1,67 @@
+name: Essai de fermeture
+on:
+  push:
+    branches: [essai-casque]
+permissions:
+  contents: read
+env:
+  GODOT_VERSION: "4.7.2"
+jobs:
+  fermer:
+    name: ${{ matrix.cas }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cas: [menu, photo, sans_xr, arret, range, gdb, memoire, valgrind, vide]
+    container:
+      image: debian:trixie
+      options: --cap-add=SYS_PTRACE --security-opt seccomp=unconfined
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Installation
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates curl unzip git procps gdb valgrind libc6-dbg \
+            monado-service libopenxr1-monado mesa-vulkan-drivers xvfb x11-utils mesa-utils libgl1 libegl1 libgl1-mesa-dri libfontconfig1 libx11-6 libxext6 \
+            libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libdbus-1-3 libwayland-client0 libasound2t64 libpulse0 libudev1 > /tmp/apt.txt 2>&1 || { tail -30 /tmp/apt.txt; exit 1; }
+      - uses: actions/checkout@v6
+      - name: Godot et import
+        run: |
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q -o /tmp/godot.zip -d /opt && mv "/opt/Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot && chmod +x /usr/local/bin/godot
+          godot --headless --xr-mode off --path . --import > /tmp/import.txt 2>&1 || godot --headless --xr-mode off --path . --import > /tmp/import.txt 2>&1
+          tail -3 /tmp/import.txt
+      - name: Fermeture
+        run: |
+          mkdir -p /tmp/xdg captures && chmod 700 /tmp/xdg
+          export XDG_RUNTIME_DIR=/tmp/xdg XRT_COMPOSITOR_NULL=1 SIMULATED_ENABLE=1 SIMULATED_LEFT=wmr SIMULATED_RIGHT=wmr XRT_NO_STDIN=1
+          export VK_DRIVER_FILES=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -1) LIBGL_ALWAYS_SOFTWARE=1
+          Xvfb :99 -screen 0 1280x720x24 > /dev/null 2>&1 &
+          export DISPLAY=:99; sleep 1
+          monado-service > /tmp/monado.txt 2>&1 &
+          sleep 4
+          export XR_RUNTIME_JSON=$(ls /usr/share/openxr/1/openxr_monado*.json | head -1)
+          JEU="--path . --audio-driver Dummy --resolution 960x720 --rendering-method gl_compatibility --quit-after 200000 res://tools/vrai_casque.tscn"
+          export MOBILE=1 SANS_PHOTO=1
+          montrer() { grep -vE "^$|is_render_target|texture_storage.cpp:1004" "$1" | tail -${2:-14} | cut -c1-220; }
+          gdbi() { printf 'set pagination off\nset debuginfod enabled on\nhandle SIGPIPE nostop noprint pass\nhandle SIGUSR1 nostop noprint pass\nrun\necho \\n=== PILE\\n\nbt 40\necho \\n=== FILS\\n\nthread apply all bt 12\n' > /tmp/g.gdb; DEBUGINFOD_URLS=https://debuginfod.debian.net timeout 900 gdb -batch -x /tmp/g.gdb --args "$@"; }
+          case "${{ matrix.cas }}" in
+            menu) for i in 1 2 3; do c=0; timeout 300 godot $JEU > /tmp/j.txt 2>&1 || c=$?; echo "=== essai $i : sortie $c"; montrer /tmp/j.txt 8; done;;
+            photo) unset SANS_PHOTO; for n in menu; do touch captures/casque_virtuel_$n.png; done; for i in 1 2 3; do c=0; timeout 300 godot $JEU > /tmp/j.txt 2>&1 || c=$?; echo "=== essai $i : sortie $c"; montrer /tmp/j.txt 8; done;;
+            sans_xr|arret|range) export FIN=${{ matrix.cas }}; for i in 1 2 3; do c=0; timeout 300 godot $JEU > /tmp/j.txt 2>&1 || c=$?; echo "=== essai $i : sortie $c"; montrer /tmp/j.txt 10; done;;
+            gdb) gdbi godot $JEU > /tmp/j.txt 2>&1 || true; sed -n '/casque virtuel :/,$p' /tmp/j.txt | grep -vE "is_render_target|texture_storage.cpp:1004" | head -400 | cut -c1-260;;
+            memoire) export GLIBC_TUNABLES=glibc.malloc.check=3 MALLOC_PERTURB_=85; L=$(ls /usr/lib/x86_64-linux-gnu/libc_malloc_debug.so.0 | head -1)
+              printf 'set environment LD_PRELOAD %s\n' "$L" > /tmp/pre.gdb
+              gdbi env LD_PRELOAD=$L godot $JEU > /tmp/j.txt 2>&1 || true; sed -n '/casque virtuel :/,$p' /tmp/j.txt | grep -vE "is_render_target|texture_storage.cpp:1004" | head -400 | cut -c1-260; echo ----; tail -5 /tmp/j.txt;;
+            valgrind) DEBUGINFOD_URLS=https://debuginfod.debian.net timeout 1900 valgrind --tool=memcheck --error-limit=no --num-callers=24 --undef-value-errors=no --max-stackframe=8000000 godot $JEU > /tmp/j.txt 2>&1 || true; grep -nE "ok  |ECHEC|casque virtuel" /tmp/j.txt | tail -5; grep -E "Invalid|Mismatched" /tmp/j.txt | sort | uniq -c | sort -rn | head -20; grep -A60 -E "Invalid (write|free)" /tmp/j.txt | head -260 | cut -c1-200;;
+            vide)
+              mkdir -p /tmp/vide && printf 'config_version=5\n[application]\nconfig/name="vide"\nrun/main_scene="res://a.tscn"\n[xr]\nopenxr/enabled=true\nopenxr/default_action_map="res://openxr_action_map.tres"\n' > /tmp/vide/project.godot
+              cp openxr_action_map.tres /tmp/vide/
+              printf '[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://a.gd" id="1"]\n[node name="A" type="Node3D"]\nscript = ExtResource("1")\n' > /tmp/vide/a.tscn
+              printf 'extends Node3D\nfunc _ready() -> void:\n\tadd_child(XROrigin3D.new()); get_child(0).add_child(XRCamera3D.new()); get_viewport().use_xr = true\n\tfor i in 400: await get_tree().process_frame\n\tprint("projet vide : fin"); get_tree().quit()\n' > /tmp/vide/a.gd
+              for i in 1 2 3; do v=0; timeout 200 godot --path /tmp/vide --audio-driver Dummy --resolution 320x240 --rendering-method gl_compatibility > /tmp/j.txt 2>&1 || v=$?; echo "=== essai $i : sortie $v"; montrer /tmp/j.txt 8; done;;
+          esac
