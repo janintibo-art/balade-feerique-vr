@@ -24,7 +24,7 @@ func preparer(riv: Riviere, g: String, c: Color) -> void:
 	else: _portes_bateau()
 	portes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.s < b.s)
 	for p in portes: _fabriquer(p)
-	cadran = Panneau.texte("", 0.092 if g != "canyoning" else 0.060, Color(1, 0.97, 0.88), 0.0, 14); add_child(cadran); _ecrire()
+	cadran = Panneau.texte("", 0.092 if g != "canyoning" else 0.060, Color(1, 0.97, 0.88), 0.0, 26); add_child(cadran); _ecrire()
 
 func _poser(s: float, e: float, y: float, r: float) -> void: portes.append({"s": s, "e": e, "y": y, "r": r, "etat": 0, "t": 0.0})
 
@@ -70,7 +70,7 @@ func _fabriquer(p: Dictionary) -> void:
 	an.material_override = m; an.visibility_range_end = 170.0; p["n"] = n; p["m"] = m
 
 ## p = position du joueur ; rend vrai tant que le depart n'est pas donne.
-func actualiser(dt: float, p: Vector3, joueur: Joueur, support: Transform3D) -> bool:
+func actualiser(dt: float, p: Vector3) -> bool:
 	_t += dt
 	if not parti:
 		attente -= dt; var q := int(ceil(attente))
@@ -95,11 +95,14 @@ func actualiser(dt: float, p: Vector3, joueur: Joueur, support: Transform3D) -> 
 			if g.etat == 1: n.scale = Vector3.ONE * (1.0 + 0.9 * (1.0 - f)); m.albedo_color = Color(teinte.r * 1.6, teinte.g * 1.6, teinte.b * 1.6, f * 0.8)
 			else: m.albedo_color = Color(1.0, 0.16, 0.12, f * 0.8)
 	_ecrire()
-	if genre != "canyoning": cadran.global_transform = support
-	else: # le cadran flotte bas devant le regard ; il suit la tete, et tourne avec un peu de retard
-		var b := joueur.cam.global_transform; var but := atan2(b.basis.z.x, b.basis.z.z); _cap = lerp_angle(_cap, but, 1.0 - exp(-7.0 * dt)) if absf(wrapf(but - _cap, -PI, PI)) < 1.2 else but
-		cadran.global_transform = Transform3D(Basis(Vector3.UP, _cap) * Basis(Vector3.RIGHT, -0.36), b.origin + Basis(Vector3.UP, _cap) * Vector3(0, -0.52, -1.35))
 	return not parti
+
+## En bateau, le cadran tient a la coque : ni la houle ni la vitesse ne l'en decollent.
+func fixer(coque: Node3D, t: Transform3D) -> void: cadran.reparent(coque, false); cadran.transform = t
+## A pied, il flotte bas devant le regard ; il suit la tete, et tourne avec un peu de retard. A appeler une fois le joueur place.
+func suivre(dt: float, joueur: Joueur) -> void:
+	var b := joueur.cam.global_transform; var but := atan2(b.basis.z.x, b.basis.z.z); _cap = lerp_angle(_cap, but, 1.0 - exp(-7.0 * dt)) if absf(wrapf(but - _cap, -PI, PI)) < 1.2 else but
+	cadran.global_transform = Transform3D(Basis(Vector3.UP, _cap) * Basis(Vector3.RIGHT, -0.36), b.origin + Basis(Vector3.UP, _cap) * Vector3(0, -0.52, -1.35))
 
 func prochaine(k := 0) -> Vector3: return (portes[suivante + k].n as Node3D).global_position if suivante + k < portes.size() else Vector3.ZERO
 func total() -> float: return chrono + ratees * PENALITE

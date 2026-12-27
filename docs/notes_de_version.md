@@ -14,6 +14,7 @@
 - Sur PC, le jeu adapte seul la finesse de l'image pour rester fluide avec une carte graphique moins puissante.
 - Les bateaux tournent mieux quand on pagaie d'un seul côté ou au stick.
 - Le panneau d'arrivée reste devant soi quand le bateau glisse encore.
+- Le chrono du mode Extrême est fixé au bateau : il reste lisible dans les vagues.
 
 Le `.exe` n'a pas de signature payante : Windows peut afficher un avertissement au premier lancement.
 

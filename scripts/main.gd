@@ -26,8 +26,8 @@ var records := {}            # parcours -> meilleur temps, penalites comprises
 var auto := Vector2.ZERO       # pilotage automatique (captures et essais)
 const SAUVEGARDE := "user://reglages.cfg"
 const METAUX := [Color(1.0, 0.80, 0.28), Color(0.84, 0.88, 0.96), Color(0.88, 0.55, 0.32)]
-## Place du chrono sur l'avant de chaque bateau.
-var CADRANS := {"kayak": Transform3D(Basis(Vector3.RIGHT, -0.45), Vector3(0, 0.44, -1.18)), "canoe": Transform3D(Basis(Vector3.RIGHT, -0.45), Vector3(0, 0.44, -1.02)), "rafting": Transform3D(Basis(Vector3.RIGHT, -0.45), Vector3(0, 0.74, -1.12))}
+## Place du chrono sur l'avant de chaque bateau, dans le repere de la coque.
+var CADRANS := {"kayak": Transform3D(Basis(Vector3.RIGHT, -0.45), Vector3(0, 0.44, -1.18)), "canoe": Transform3D(Basis(Vector3.RIGHT, -0.30).scaled(Vector3.ONE * 1.6), Vector3(0, 0.60, -1.70)), "rafting": Transform3D(Basis(Vector3.RIGHT, -0.45), Vector3(0, 0.74, -1.12))}
 
 func _ready() -> void:
 	Monde.mobile = OS.has_feature("mobile") or OS.get_environment("MOBILE") == "1"
@@ -150,7 +150,7 @@ func _lancer(cle: String) -> void:
 		bateau.choc.connect(_choc); bateau.coup_de_pagaie.connect(_coup); joueur.placer(bateau.yeux())
 	if monde.b.get("extreme", false):
 		course = Course.new(); add_child(course); course.preparer(R, m, vie_couleur()); course.compte.connect(_compte); course.porte.connect(_porte)
-		if bateau: bateau.tenu = true; bateau.envol.connect(func() -> void: sons.jouer("envol", null, 0.55, randf_range(0.9, 1.1))); bateau.retombee.connect(_gerbe); _creer_embruns()
+		if bateau: course.fixer(bateau.coque, CADRANS[m]); bateau.tenu = true; bateau.envol.connect(func() -> void: sons.jouer("envol", null, 0.55, randf_range(0.9, 1.1))); bateau.retombee.connect(_gerbe); _creer_embruns()
 	joueur.recentrer()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not joueur.vr and auto == Vector2.ZERO else Input.MOUSE_MODE_VISIBLE
 	joueur.fondu_cible = 0.0; etat = Etat.JEU
@@ -284,7 +284,7 @@ func _process(dt0: float) -> void:
 	if etat == Etat.JEU or etat == Etat.FIN:
 		var retenu := false
 		if course and etat == Etat.JEU:
-			retenu = course.actualiser(dt, bateau.pos if bateau else canyon.oeil, joueur, bateau.global_transform * CADRANS[mode] if bateau else Transform3D.IDENTITY)
+			retenu = course.actualiser(dt, bateau.pos if bateau else canyon.oeil)
 		if bateau:
 			bateau.avancer(dt, pagayeur.actualiser(dt)); joueur.placer(bateau.yeux())
 			var rel := absf(bateau.rot); joueur.tunnel = lerpf(joueur.tunnel, clampf(rel * 0.9 - 0.12, 0.0, 0.55) + 0.25 * monde.R.remous(-bateau.pos.z) + (0.35 if bateau.en_air and bateau.t_air > 0.12 else 0.0), 1.0 - exp(-4.0 * dt))
@@ -295,6 +295,7 @@ func _process(dt0: float) -> void:
 			canyon.temps = monde.temps
 			if not retenu: canyon.actualiser(dt)
 			else: canyon.patienter(dt)
+			if course: course.suivre(dt, joueur)
 			sons.regler("corde", 0.30 if canyon.descente > 0.3 or canyon.etat == Canyon.E.TYRO else 0.0); if course: sons.regler("vent", 0.10 + clampf(canyon.allure() * 0.035, 0.0, 0.50))
 			var g := canyon.etat == Canyon.E.GLISSE; sons.regler("rapide", 0.7 if g else 0.0)
 			if canyon.arrive and etat == Etat.JEU: _finir()

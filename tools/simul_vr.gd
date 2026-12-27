@@ -30,10 +30,17 @@ func _ready() -> void:
 	if genre == "canyoning": await canyoning(a, mode)
 	else: await bateau(a, mode)
 	if m.course and not relance: verif("chrono en marche : " + m.course.cadran.text, m.course.chrono > 5.0 and m.course.suivante > 0)
+	if m.course: verif("chrono a sa place, a %.1f mm pres" % (ecart_chrono * 1000.0), ecart_chrono < 0.01)
 	Engine.time_scale = 1.0; tr.left_hand.set_input("menu_button", true); await images(4); tr.left_hand.set_input("menu_button", false); verif("pause au bouton menu", m.etat == 2); await images(60)
 	if a.size() > 1: await photo(mode, 8)
 	await cliquer(0, "reprendre"); await images(4); verif("reprise a la manette gauche", m.etat == 1)
 	print("== %s : %s, %.0f s reelles" % [mode, "TOUT BON" if rates == 0 else "%d ECHEC(S)" % rates, (Time.get_ticks_msec() - debut) / 1000.0]); get_tree().quit()
+
+var ecart_chrono := 0.0   # le chrono ne doit jamais trainer derriere le bateau ou le regard
+func _process(_dt: float) -> void:
+	if m == null or m.etat != 1 or m.course == null or not m.course.parti: return
+	var p: Vector3 = m.course.cadran.global_position
+	ecart_chrono = maxf(ecart_chrono, p.distance_to(m.bateau.coque.global_transform * (m.CADRANS[m.mode] as Transform3D).origin) if m.bateau else absf(p.distance_to(j.cam.global_position) - Vector2(0.52, 1.35).length()))
 
 func verif(quoi: String, ok: bool) -> void:
 	if not ok: rates += 1
