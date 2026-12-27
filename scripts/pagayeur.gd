@@ -68,9 +68,11 @@ func _kayak(h: Array) -> Array:
 	var axe := d - g
 	if axe.length() < 0.12: axe = (outils[0] as Node3D).transform.basis.x * 0.6
 	var ctr := (g + d) * 0.5; axe = axe.normalized()
-	# faces des pales verticales, tournees par les poignets en VR
+	# faces des pales verticales, un peu tournees par les poignets en VR (+Y d'une manette va des doigts vers le coude)
 	var haut := Vector3.UP
-	if joueur.vr and not repos: haut = ((h[1].basis.y + h[0].basis.y) * 0.5 + Vector3.UP).normalized()
+	if joueur.vr and not repos:
+		var coude: Vector3 = h[0].basis.y + h[1].basis.y; coude -= axe * coude.dot(axe)
+		if coude.length() > 0.3: haut = (coude.normalized().cross(axe) * 0.6 + Vector3.UP).normalized()
 	_axe(outils[0], ctr, axe, haut)
 	_poser_main(0, ctr - axe * clampf((g - ctr).length(), 0.18, 0.55), axe); _poser_main(1, ctr + axe * clampf((d - ctr).length(), 0.18, 0.55), axe)
 	return [ctr - axe * 0.95, ctr + axe * 0.95]

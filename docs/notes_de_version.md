@@ -13,6 +13,7 @@
 - Les manettes Index, Vive, Windows Mixed Reality, Cosmos et Focus 3 sont maintenant déclarées, en plus de celles des Quest et des Pico.
 - Sur PC, le jeu adapte seul la finesse de l'image pour rester fluide avec une carte graphique moins puissante.
 - Les bateaux tournent mieux quand on pagaie d'un seul côté ou au stick.
+- Les pales du kayak entrent droites dans l'eau avec la prise naturelle des manettes.
 - Le panneau d'arrivée reste devant soi quand le bateau glisse encore.
 - Le chrono du mode Extrême est fixé au bateau : il reste lisible dans les vagues.
 - La vue se recentre d'elle-même quand on met le casque après le lancement ou qu'on s'assoit au départ. Le jeu se met en pause quand on retire le casque.

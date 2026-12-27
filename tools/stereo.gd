@@ -32,5 +32,13 @@ func _ready() -> void:
 		var tot := (Time.get_ticks_usec() - t0) / 1000.0 / n
 		print("%s : GPU %.2f ms (pire %.2f), CPU rendu %.2f ms, image complete %.2f ms, tris %d, appels %d" % [a[k], g / n, pire, c / n, tot, RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME), RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
 		await RenderingServer.frame_post_draw
+		if OS.get_environment("YEUX") != "" and RenderingServer.get_rendering_device(): # l'image de chaque oeil, cote a cote (rendu PC seulement)
+			var rd := RenderingServer.get_rendering_device(); var deux: Image = null; var tx := RenderingServer.texture_get_rd_texture(vp_tex()); var fo := rd.texture_get_format(tx)
+			for o in 2:
+				var im := Image.create_from_data(fo.width, fo.height, false, Image.FORMAT_RGBA8, rd.texture_get_data(tx, o))
+				if deux == null: deux = Image.create(im.get_width() * 2, im.get_height(), false, Image.FORMAT_RGBA8)
+				deux.blit_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i(im.get_width() * o, 0))
+			print("yeux : ", deux.get_size(), " ", deux.save_png("res://captures/yeux_%s.png" % q[0]))
 		get_window().get_texture().get_image().save_png("res://captures/st_%s_%s.png" % ["gl" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "fp", q[0]])
 	get_tree().quit()
+func vp_tex() -> RID: return get_viewport().get_texture().get_rid()

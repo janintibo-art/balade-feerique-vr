@@ -69,9 +69,11 @@ func cliquer(k: int, id: String) -> void:
 	verif("laser sur le bouton " + id, m.panneau.survol >= 0 and m.panneau.boutons[m.panneau.survol].id == id)
 	entree(k, "trigger", 1.0); await images(3); entree(k, "trigger", 0.0)
 
+var poignets := 0.0
 func gestes(mode: String, t: float, cote: int) -> void:
 	var b: Embarcation = m.bateau; var h := Pilote.mains(mode, b.c, t * TAU * 0.6, cote)
-	for k in 2: var w := b.global_transform * Transform3D(Basis(), h[k]); pose(k, "grip", w); pose(k, "aim", w)
+	# comme une vraie manette tenue avant-bras a l'horizontale : -Z vers le haut (petit doigt -> pouce), +Y vers le coude
+	for k in 2: var w := b.global_transform * Transform3D(Basis(Vector3.RIGHT, PI * 0.5 + poignets), h[k]); pose(k, "grip", w); pose(k, "aim", b.global_transform * Transform3D(Basis(), h[k]))
 
 func bateau(a: Array, mode: String) -> void:
 	for e in [["des deux cotes", 0, 14.0], ["a gauche seulement", -1, 7.0], ["a droite seulement", 1, 7.0]]:
@@ -82,6 +84,7 @@ func bateau(a: Array, mode: String) -> void:
 		print("      pagayer %s : %.2f m/s de plus que le courant, %.0f m parcourus, cap %+.0f degres, rotation moyenne %.0f degres/s, virage en 5 s %.0f degres" % [e[0], propre / n, -b.pos.z - s0, rad_to_deg(tourne), rad_to_deg(lacet / n), rad_to_deg(virage)])
 		if e[1] == 0: verif("les mains font avancer le bateau", propre / n > 0.35)
 		else: verif("tourne du bon cote", virage > 0.12)
+		if m.mode == "kayak": var pc := rad_to_deg(asin(clampf((m.pagayeur.outils[0] as Node3D).transform.basis.z.y, -1.0, 1.0))); verif("pales bien droites dans l'eau (%.0f degres)" % pc, absf(pc) < 20.0)
 	# balade sans effort : le stick fait pagayer tout seul
 	for e in [[Vector2(0, 1), 0.0], [Vector2(0.9, 0.4), -1.0], [Vector2(-0.9, 0.4), 1.0]]:
 		var b: Embarcation = m.bateau; var t0: float = m.duree; var propre := 0.0; var n := 0; var tourne := 0.0; var dev0 := ecart_cap(b); var virage := 0.0; var cap_av := b.cap; b.assistance = 0.0 if e[1] != 0.0 else 1.0; entree(0, "primary", e[0])
