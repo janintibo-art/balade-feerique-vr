@@ -1,4 +1,6 @@
 class_name Joueur extends XROrigin3D
+signal casque(porte: bool)    # retire, ou couvert par un menu du systeme : porte = faux
+signal recentree()
 ## Le joueur : casque + manettes en VR, souris + clavier sur PC.
 ## base = pose des yeux au repos (fournie par le mode de jeu) ; decal = recentrage du casque.
 var vr := false
@@ -19,7 +21,15 @@ var voile: MeshInstance3D
 var attente: Label3D
 var _avant := {}
 var _presse := {}
-var recentre_a_faire := 0
+var recentre_a_faire := 0      # en images ou la tete est suivie
+var recentre_doux := false     # vrai : ne rien changer si la tete est deja a sa place
+enum Veille {AUCUNE, MENU, JEU}
+var veille := Veille.AUCUNE
+var _depose := true            # le casque n'est pas encore sur la tete
+var _calibre := false
+var _tete := Vector3.ZERO      # place moyenne de la tete, par rapport a celle prevue
+var _calme := 0.0
+var _depuis := 0.0             # temps ecoule depuis le dernier recentrage
 var cadence := 72.0
 
 func _ready() -> void:
@@ -48,8 +58,39 @@ func demarrer_vr() -> bool:
 	if Monde.mobile:
 		xr.set_cpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH); xr.set_gpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH)
 		if Monde.niveau == 2: get_viewport().msaa_3d = Viewport.MSAA_4X
-	if xr.has_signal("pose_recentered"): xr.connect("pose_recentered", func() -> void: recentre_a_faire = 2)
+	for q in [["pose_recentered", _demande], ["session_visible", _couvert], ["session_synchronized", _retire], ["session_stopping", _retire], ["session_focussed", _remis], ["user_presence_changed", _presence]]:
+		if xr.has_signal(q[0]): xr.connect(q[0], q[1])
 	return true
+
+# --- le casque est souvent pose sur la table au lancement : la vue attend la tete, puis se recentre d'elle-meme
+func _demande() -> void: recentre_a_faire = 2; recentre_doux = false
+func _couvert() -> void: casque.emit(false)
+func _retire() -> void: _depose = true; casque.emit(false)
+func _remis() -> void:
+	if _depose: _depose = false; recentre_doux = recentre_a_faire == 0; recentre_a_faire = 30
+	casque.emit(true)
+func _presence(la: bool) -> void:
+	if la: _depose = true; _remis()
+	else: _retire()
+
+func tete_suivie() -> bool:
+	var t := XRServer.get_tracker(&"head") as XRPositionalTracker; var p: XRPose = t.get_pose(&"default") if t else null
+	return p != null and p.has_tracking_data
+
+func _veiller(dt: float) -> void:
+	if not tete_suivie(): return
+	var p := decal * cam.position; _depuis += dt
+	_tete = _tete.lerp(p, 1.0 - exp(-dt / 0.5)); _calme = _calme + dt if p.distance_to(_tete) < 0.12 else 0.0
+	if recentre_a_faire > 0:
+		if recentre_a_faire > 1 or not recentre_doux or _calme > 0.4: recentre_a_faire -= 1   # le temps d'ajuster le casque
+		if recentre_a_faire == 0 and not (recentre_doux and Vector2(p.x, p.z).length() < 0.25 and absf(p.y) < 0.20 and absf((decal.basis * cam.transform.basis).get_euler().y) < 0.6): recentrer()
+		return
+	# la tete s'est installee ailleurs (casque mis apres le lancement, joueur qui s'assoit) : la vue l'y rejoint
+	var loin := Vector2(_tete.x, _tete.z).length(); var haut := absf(_tete.y)
+	if veille == Veille.MENU and _calme > 0.8 and (loin > 0.50 or haut > 0.28): recentrer(); fondu = 1.0
+	elif veille == Veille.JEU:
+		var debut := _depuis < 25.0   # on s'installe ; ensuite, se pencher vers l'eau ne deplace plus rien
+		if _calme > (0.8 if debut else 4.0) and (loin > (0.45 if debut else 1.1) or haut > (0.25 if debut else 0.60)): decal.origin -= _tete; _tete = Vector3.ZERO; _calme = 0.0; fondu = 1.0
 
 ## Cadence du casque (72, 90 ou 120 images par seconde), connue seulement une fois la seance commencee.
 func lire_cadence() -> float:
@@ -57,10 +98,15 @@ func lire_cadence() -> float:
 	if c > 1.0: cadence = c
 	return cadence
 
-func recentrer() -> void:
-	if not vr: cap = 0.0; tangage = 0.0; return
-	var b := Basis(Vector3.UP, -cam.transform.basis.get_euler().y)
-	decal = Transform3D(b, -(b * cam.position))
+## garder_cap : au changement de parcours, l'avant reste celui du siege, meme si l'on regarde une carte sur le cote.
+func recentrer(garder_cap := false) -> void:
+	if not vr: cap = 0.0; tangage = 0.0
+	elif not tete_suivie(): recentre_a_faire = 2; recentre_doux = false; return   # la tete n'est pas encore connue
+	else:
+		var b := Basis(Vector3.UP, -cam.transform.basis.get_euler().y)
+		if garder_cap and _calibre and absf(wrapf(b.get_euler().y - decal.basis.get_euler().y, -PI, PI)) < 1.05: b = decal.basis
+		_calibre = true; decal = Transform3D(b, -(b * cam.position)); _tete = Vector3.ZERO; _calme = 0.0; _depuis = 0.0; recentre_a_faire = 0
+	placer(base); recentree.emit()
 
 func placer(t: Transform3D) -> void:
 	base = t
@@ -73,9 +119,7 @@ func _input(e: InputEvent) -> void:
 		cap = wrapf(cap - e.relative.x * 0.0028, -PI, PI); tangage = clampf(tangage - e.relative.y * 0.0028, -1.4, 1.4)
 
 func _process(dt: float) -> void:
-	if recentre_a_faire > 0:
-		recentre_a_faire -= 1
-		if recentre_a_faire == 0: recentrer()
+	if vr: _veiller(dt)
 	fondu = move_toward(fondu, fondu_cible, dt * 2.2)
 	voile_m.set_shader_parameter("fondu", smoothstep(0.0, 1.0, fondu))
 	var tu := tunnel if vr and tunnel_actif else 0.0; voile_m.set_shader_parameter("tunnel", tu); voile.visible = fondu > 0.002 or tu > 0.01

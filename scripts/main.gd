@@ -33,7 +33,7 @@ func _ready() -> void:
 	Monde.mobile = OS.has_feature("mobile") or OS.get_environment("MOBILE") == "1"
 	if Monde.mobile and OS.get_model_name().contains("3"): Monde.niveau = 2
 	_lire_reglages()
-	joueur = Joueur.new(); add_child(joueur)
+	joueur = Joueur.new(); add_child(joueur); joueur.casque.connect(_casque); joueur.recentree.connect(_placer_panneau)
 	sons = Sons.new(); add_child(sons)
 	if joueur.demarrer_vr(): print("Balade feerique : casque VR actif")
 	else: print("Balade feerique : pas de casque, mode ecran")
@@ -75,7 +75,7 @@ func _ecrire_reglages() -> void:
 
 # ------------------------------------------------------------------ chargements
 func _noir() -> void:
-	joueur.fondu_cible = 1.0
+	joueur.fondu_cible = 1.0; joueur.veille = Joueur.Veille.AUCUNE
 	while joueur.fondu < 0.999: await get_tree().process_frame
 
 func _nettoyer() -> void:
@@ -107,9 +107,9 @@ func _menu() -> void:
 	for q in [[Formes.kayak(), Vector3(-2.9, 0.02, -0.9), 0.12], [Formes.canoe(), Vector3(3.0, 0.02, -1.0), -0.10], [Formes.raft(), Vector3(4.9, 0.02, 0.6), -0.35]]:
 		var n: Node3D = q[0]; n.position = q[1]; n.rotation.y = q[2]; decor_menu.add_child(n)
 	joueur.placer(Transform3D(Basis(Vector3.UP, cap), decor_menu.global_transform * Vector3(0, 0.44 + 1.60, 0.55)))
-	joueur.recentrer()
+	joueur.recentrer(true)
 	_panneau_menu(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	joueur.fondu_cible = 0.0; etat = Etat.MENU
+	joueur.fondu_cible = 0.0; etat = Etat.MENU; joueur.veille = Joueur.Veille.MENU
 
 func _panneau_menu() -> void:
 	panneau = Panneau.new(); add_child(panneau); panneau.global_transform = Transform3D(joueur.base.basis, joueur.base.origin)
@@ -151,9 +151,9 @@ func _lancer(cle: String) -> void:
 	if monde.b.get("extreme", false):
 		course = Course.new(); add_child(course); course.preparer(R, m, vie_couleur()); course.compte.connect(_compte); course.porte.connect(_porte)
 		if bateau: course.fixer(bateau.coque, CADRANS[m]); bateau.tenu = true; bateau.envol.connect(func() -> void: sons.jouer("envol", null, 0.55, randf_range(0.9, 1.1))); bateau.retombee.connect(_gerbe); _creer_embruns()
-	joueur.recentrer()
+	joueur.recentrer(true)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not joueur.vr and auto == Vector2.ZERO else Input.MOUSE_MODE_VISIBLE
-	joueur.fondu_cible = 0.0; etat = Etat.JEU
+	joueur.fondu_cible = 0.0; etat = Etat.JEU; joueur.veille = Joueur.Veille.JEU
 	var gestes := {
 		"kayak": "Tenez la pagaie à deux mains et plongez les pales de chaque côté\n(ou poussez le stick gauche pour vous laisser porter)", "canoe": "Une main en haut, une main en bas : plongez la pale et tirez l'eau\n(ou poussez le stick gauche pour vous laisser porter)",
 		"rafting": "Une rame dans chaque main : levez les poignées, poussez, recommencez\n(ou poussez le stick gauche pour vous laisser porter)", "canyoning": "Avancez au stick gauche, tournez au stick droit.\nDans les bassins, nagez avec les bras"}
@@ -182,6 +182,10 @@ func _choix(id: String) -> void:
 		"recommencer": _lancer(parcours)
 		"menu": _menu()
 
+## Casque retire, ou menu du systeme par-dessus le jeu : la partie attend.
+func _casque(porte_: bool) -> void:
+	if not porte_ and etat == Etat.JEU: _pause()
+
 func _pause() -> void:
 	etat = Etat.PAUSE; bulle.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_petit_panneau("Pause", "", [["reprendre", "Reprendre la course" if course else "Reprendre la balade"], ["recommencer", "Recommencer"], ["menu", "Changer de parcours" if course else "Changer de balade"], ["recentrer", "Recentrer la vue"], ["tunnel", _txt("tunnel")], ["aide", _txt("aide")]])
@@ -189,14 +193,18 @@ func _pause() -> void:
 func _petit_panneau(titre: String, sous: String, liste: Array) -> void:
 	panneau = Panneau.new(); add_child(panneau)
 	var h := 0.30 + 0.175 * liste.size() + (0.075 * (1 + sous.count("\n")) + 0.07 if sous != "" else 0.0)
-	# dans l'eau jusqu'au cou, le panneau remonte pour ne pas tremper
-	var o := joueur.cam.global_position; o.y += clampf(monde.R.eau_y(-o.z) + 0.08 + h * 0.5 - o.y, 0.0, 0.6)
-	panneau.global_transform = Transform3D(Basis(Vector3.UP, joueur.cam.global_transform.basis.get_euler().y), o); a_bord = joueur.base.affine_inverse() * panneau.global_transform
+	panneau.set_meta("haut", h); _placer_panneau()
 	var f := Panneau.plaque(Vector2(1.10, h), null, Color(0.07, 0.07, 0.19, 0.72)); f.position = Vector3(0, 0, -1.72); (f.material_override as ShaderMaterial).render_priority = 18; panneau.add_child(f)
 	var y := h * 0.5 - 0.13; var t := Panneau.texte(titre, 0.12, Color(1.0, 0.92, 0.78)); t.position = Vector3(0, y, -1.70); panneau.add_child(t); y -= 0.16
 	if sous != "": var u := Panneau.texte(sous, 0.055, Color(1.0, 0.93, 0.88), 0.98); var hs := 0.075 * (1 + sous.count("\n")); u.position = Vector3(0, y - hs * 0.5 + 0.025, -1.70); panneau.add_child(u); y -= hs + 0.07
 	for b in liste: panneau.bouton(b[0], b[1], Transform3D(Basis(), Vector3(0, y, -1.69)), Vector2(0.92, 0.145)); y -= 0.172
 	panneau.choisi.connect(_choix)
+
+## Le petit panneau se place devant le regard ; dans l'eau jusqu'au cou, il remonte pour ne pas tremper.
+func _placer_panneau() -> void:
+	if panneau == null or not panneau.has_meta("haut") or monde == null: return
+	var h: float = panneau.get_meta("haut"); var o := joueur.cam.global_position; o.y += clampf(monde.R.eau_y(-o.z) + 0.08 + h * 0.5 - o.y, 0.0, 0.6)
+	panneau.global_transform = Transform3D(Basis(Vector3.UP, joueur.cam.global_transform.basis.get_euler().y), o); a_bord = joueur.base.affine_inverse() * panneau.global_transform
 
 func _fermer_pause() -> void:
 	if panneau: panneau.queue_free(); panneau = null

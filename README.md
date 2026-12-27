@@ -61,7 +61,8 @@ Après le compte à rebours, passez dans les portes de lumière, à droite, à g
 - **Se reposer :** en bateau, poussez le stick gauche et les coups de pagaie se font tout seuls.
 - **Menu :** bouton menu de la manette gauche (bouton B gauche sur l'Index), ou Échap. Pointez avec la manette et appuyez sur la gâchette.
 - **Manettes prévues :** Quest, Rift, Pico, Index, Vive, Windows Mixed Reality, Reverb G2, Cosmos et Focus 3.
-- **Confort :** la vue suit seulement le cap du bateau, jamais le roulis des vagues. Un tunnel sombre se referme un peu dans les passages vifs et pendant les chutes (réglable). Pour une première fois en VR, commencez par le mode Balade. La vue se recentre depuis le menu.
+- **Confort :** la vue suit seulement le cap du bateau, jamais le roulis des vagues. Un tunnel sombre se referme un peu dans les passages vifs et pendant les chutes (réglable). Pour une première fois en VR, commencez par le mode Balade.
+- **Vue :** elle se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ, et sur demande depuis le menu. Le jeu se met en pause quand on retire le casque.
 
 ## Où en est le jeu
 

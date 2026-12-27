@@ -15,6 +15,7 @@
 - Les bateaux tournent mieux quand on pagaie d'un seul côté ou au stick.
 - Le panneau d'arrivée reste devant soi quand le bateau glisse encore.
 - Le chrono du mode Extrême est fixé au bateau : il reste lisible dans les vagues.
+- La vue se recentre d'elle-même quand on met le casque après le lancement ou qu'on s'assoit au départ. Le jeu se met en pause quand on retire le casque.
 
 Le `.exe` n'a pas de signature payante : Windows peut afficher un avertissement au premier lancement.
 
