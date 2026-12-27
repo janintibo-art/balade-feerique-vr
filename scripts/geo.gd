@@ -2,6 +2,7 @@ class_name Geo extends RefCounted
 ## Petit assembleur de maillages.
 var v := PackedVector3Array(); var n := PackedVector3Array(); var u := PackedVector2Array()
 var c := PackedColorArray(); var i := PackedInt32Array()
+var perso := PackedFloat32Array()   # quatre valeurs libres par sommet (CUSTOM0)
 
 func p(pos: Vector3, nor: Vector3, uv: Vector2, col: Color) -> int:
 	v.append(pos); n.append(nor); u.append(uv); c.append(col)
@@ -18,7 +19,10 @@ func maillage(mat: Material = null) -> ArrayMesh:
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_TEX_UV] = u
 	arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_INDEX] = i
 	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	if perso.size() == v.size() * 4:
+		arr[Mesh.ARRAY_CUSTOM0] = perso
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	else: m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	if mat: m.surface_set_material(0, mat)
 	return m
 

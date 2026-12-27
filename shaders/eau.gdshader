@@ -12,7 +12,26 @@ uniform float vitesse = 1.0;
 uniform float jour = 1.0;
 global uniform float temps_eau;
 varying vec3 wp;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear_mipmap;
+uniform sampler2D fond_ecran : hint_depth_texture, repeat_disable, filter_nearest;
+uniform float miroir = 1.0;
+#endif
+// Reflet des rives : hauteur de la rive a gauche et a droite, distance du plan de rive, pente du trace
+uniform vec3 rive_v = vec3(0.3); uniform vec3 rive_r = vec3(0.2); uniform vec3 rive_soleil = vec3(0.0,1.0,0.0); uniform vec3 rive_cs = vec3(1.0); uniform vec3 rive_ca = vec3(0.4);
+varying vec4 bords;
+vec3 reflet_rive(vec3 r, vec2 u, vec3 ciel){
+	vec2 lat=normalize(vec2(1.0,bords.w)); float rl=dot(r.xz,lat); float cote=step(0.0,rl); float sg=cote*2.0-1.0;
+	float H=mix(bords.x,bords.y,cote); float d=max(bords.z-sg*u.x,0.5)/max(abs(rl),0.03); float y=max(r.y,0.0)*d;
+	float sh=u.y+d*dot(r.xz,vec2(lat.y,-lat.x));
+	float n=textureLod(bruit,vec2(sh*0.016+cote*0.37,0.13+cote*0.4),1.0).r; float n2=textureLod(bruit,vec2(sh*0.05,y*0.05+cote*0.4),1.0).r;
+	float cime=H*(0.62+0.62*n); float dans=smoothstep(cime*1.06+0.35,cime*0.94-0.35,y);
+	float raide=smoothstep(0.65,1.5,H/bords.z); float sol=max(dot(vec2(-sg)*lat,rive_soleil.xz),0.0);
+	vec3 c=mix(rive_v,rive_r,raide)*(0.55+0.9*n2)*(rive_ca+rive_cs*(0.10+0.62*sol))*(0.55+0.45*smoothstep(0.0,3.0,y));
+	return mix(ciel,mix(c,ciel_h,1.0-exp(-d*0.010)),dans);
+}
 void vertex(){
+	bords=CUSTOM0;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	float a=0.03+0.34*COLOR.g*(1.0-COLOR.b);
 	float s=-wp.z;
@@ -37,6 +56,35 @@ void fragment(){
 	float fr=0.03+0.97*pow(1.0-clamp(dot(wn,vd),0.0,1.0),4.6);
 	vec3 r=reflect(-vd,wn);
 	vec3 ciel=mix(ciel_h,ciel_z,smoothstep(0.02,0.65,abs(r.y)));
+	ciel=reflet_rive(r,u,ciel);
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// vrais reflets : on suit le rayon reflechi dans l'image deja dessinee (arbres, falaises, arches, aurore, lune)
+	if(miroir>0.5 && fr>0.045){
+		vec3 rv=normalize((VIEW_MATRIX*vec4(r,0.0)).xyz); float t=0.35, pas=0.35; vec2 uv=vec2(0.0); float ok=0.0;
+		t*=0.7+0.6*fract(52.9829189*fract(dot(FRAGCOORD.xy,vec2(0.06711056,0.00583715))));
+		for(int i=0;i<20;i++){
+			vec3 q=VERTEX+rv*t; vec4 c=PROJECTION_MATRIX*vec4(q,1.0); uv=c.xy/c.w*0.5+0.5;
+			if(q.z>-0.05 || uv.x<0.0 || uv.x>1.0 || uv.y<0.0 || uv.y>1.0) break;
+			float zb=textureLod(fond_ecran,uv,0.0).r; vec4 v=INV_PROJECTION_MATRIX*vec4(uv*2.0-1.0,zb,1.0); float dz=v.z/v.w-q.z;
+			if(zb>0.0 && dz>0.0 && dz<pas*1.6+0.4){
+				float a=t-pas, z2=t; // affinage
+				for(int k=0;k<4;k++){
+					float m=(a+z2)*0.5; q=VERTEX+rv*m; c=PROJECTION_MATRIX*vec4(q,1.0); vec2 w2=c.xy/c.w*0.5+0.5;
+					zb=textureLod(fond_ecran,w2,0.0).r; v=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,zb,1.0);
+					if(v.z/v.w-q.z>0.0){ z2=m; uv=w2; } else a=m;
+				}
+				ok=1.0; break;
+			}
+			pas*=1.32; t+=pas;
+		}
+		if(ok<0.5){ // rien touche : le ciel ou le lointain, dans la direction du rayon
+			vec4 c=PROJECTION_MATRIX*vec4(VERTEX+rv*2000.0,1.0); uv=c.xy/c.w*0.5+0.5;
+			if(rv.z<-0.02 && uv.x>0.0 && uv.x<1.0 && uv.y>0.0 && uv.y<1.0){ float zb=textureLod(fond_ecran,uv,0.0).r; vec4 v=INV_PROJECTION_MATRIX*vec4(uv*2.0-1.0,max(zb,1e-7),1.0); ok=smoothstep(60.0,140.0,-v.z/v.w); }
+		}
+		vec2 b2=smoothstep(vec2(0.0),vec2(0.10),uv)*smoothstep(vec2(0.0),vec2(0.10),1.0-uv);
+		ciel=mix(ciel,min(textureLod(ecran,uv,1.0+COLOR.g*3.0).rgb,vec3(3.0)),ok*b2.x*b2.y);
+	}
+#endif
 	vec3 fond=mix(clair,profond,smoothstep(0.15,1.25,COLOR.r));
 	float m1=texture(bruit,vec2(u.x*0.16,u.y*0.10-temps_eau*0.10*vr)).r;
 	float m2=texture(bruit,vec2(u.x*0.43+0.5,u.y*0.24-temps_eau*0.21*vr)).r;

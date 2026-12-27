@@ -8,7 +8,21 @@ uniform float vitesse = 1.0; uniform float jour = 1.0; uniform float plein = 0.4
 uniform vec3 q_dir = vec3(0.0,1.0,0.0); uniform vec3 q_soleil = vec3(1.0); uniform vec3 q_amb = vec3(0.5); uniform vec3 q_voile = vec3(0.0); uniform float q_reflet = 1.0;
 global uniform float temps_eau;
 varying vec3 wp; varying vec3 gn;
+// Reflet des rives : hauteur de la rive a gauche et a droite, distance du plan de rive, pente du trace
+uniform vec3 rive_v = vec3(0.3); uniform vec3 rive_r = vec3(0.2); uniform vec3 rive_soleil = vec3(0.0,1.0,0.0); uniform vec3 rive_cs = vec3(1.0); uniform vec3 rive_ca = vec3(0.4);
+varying vec4 bords;
+vec3 reflet_rive(vec3 r, vec2 u, vec3 ciel){
+	vec2 lat=normalize(vec2(1.0,bords.w)); float rl=dot(r.xz,lat); float cote=step(0.0,rl); float sg=cote*2.0-1.0;
+	float H=mix(bords.x,bords.y,cote); float d=max(bords.z-sg*u.x,0.5)/max(abs(rl),0.03); float y=max(r.y,0.0)*d;
+	float sh=u.y+d*dot(r.xz,vec2(lat.y,-lat.x));
+	float n=textureLod(bruit,vec2(sh*0.016+cote*0.37,0.13+cote*0.4),1.0).r; float n2=textureLod(bruit,vec2(sh*0.05,y*0.05+cote*0.4),1.0).r;
+	float cime=H*(0.62+0.62*n); float dans=smoothstep(cime*1.06+0.35,cime*0.94-0.35,y);
+	float raide=smoothstep(0.65,1.5,H/bords.z); float sol=max(dot(vec2(-sg)*lat,rive_soleil.xz),0.0);
+	vec3 c=mix(rive_v,rive_r,raide)*(0.55+0.9*n2)*(rive_ca+rive_cs*(0.10+0.62*sol))*(0.55+0.45*smoothstep(0.0,3.0,y));
+	return mix(ciel,mix(c,ciel_h,1.0-exp(-d*0.010)),dans);
+}
 void vertex(){
+	bords=CUSTOM0;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; gn=normalize(mat3(MODEL_MATRIX)*NORMAL); if(gn.y<0.0) gn=-gn;
 	float a=0.03+0.34*COLOR.g*(1.0-COLOR.b); float s=-wp.z;
 	VERTEX.y+=a*(sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7))*smoothstep(0.0,0.25,COLOR.r);
@@ -19,7 +33,7 @@ void fragment(){
 	float force=mix(0.085,1.0,COLOR.g);
 	vec3 wn=normalize(gn+vec3(n.x*force,0.0,n.y*force)); vec3 vd=normalize(CAMERA_POSITION_WORLD-wp);
 	float f=1.0-clamp(dot(wn,vd),0.0,1.0); f*=f; float fr=0.03+0.97*f*f*(0.6+0.4*f);
-	vec3 r=reflect(-vd,wn); vec3 ciel=mix(ciel_h,ciel_z,smoothstep(0.02,0.65,abs(r.y)));
+	vec3 r=reflect(-vd,wn); vec3 ciel=mix(ciel_h,ciel_z,smoothstep(0.02,0.65,abs(r.y))); ciel=reflet_rive(r,u,ciel);
 	float bord=smoothstep(0.20,0.0,COLOR.r); float e=0.0; vec3 blanc=vec3(0.0); vec3 L=q_amb+q_soleil*0.62*COLOR.a;
 	if(COLOR.g+COLOR.b+bord>0.01){
 		float m1=texture(bruit,vec2(u.x*0.16,u.y*0.10-temps_eau*0.10*vr)).r; float m2=texture(bruit,vec2(u.x*0.43+0.5,u.y*0.24-temps_eau*0.21*vr)).r;

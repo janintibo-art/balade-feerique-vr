@@ -252,7 +252,7 @@ static func main(gauche: bool) -> MeshInstance3D:
 	# poignet et manchette
 	g.tube([Vector3(0, 0.018, 0.068), Vector3(0, 0.012, 0.105), Vector3(0, 0.004, 0.145)], [0.029, 0.031, 0.037], 12, c)
 	g.tube([Vector3(0, 0.004, 0.138), Vector3(0, 0.002, 0.160)], [0.041, 0.043], 12, bord)
-	g.tube([Vector3(0, 0.002, 0.158), Vector3(0, 0.0, 0.176), Vector3(0, 0.0, 0.1765)], [0.040, 0.037, 0.001], 12, c.darkened(0.25))
+	g.tube([Vector3(0, 0.002, 0.158), Vector3(0, -0.004, 0.205), Vector3(0, -0.011, 0.250), Vector3(0, -0.014, 0.272), Vector3(0, -0.015, 0.284), Vector3(0, -0.016, 0.289)], [0.040, 0.043, 0.045, 0.039, 0.024, 0.002], 12, c)
 	g.normales()
 	return noeud(g.maillage(), peinture(0.7), "Main" + ("G" if gauche else "D"))
 

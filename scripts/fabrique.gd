@@ -6,6 +6,7 @@ var soleil: Vector3
 var gx0 := 0.0; var gw := 0; var gh := 0; var gpas := 4.0; var grille := PackedFloat32Array()
 var m_sol: ShaderMaterial; var m_feuil: ShaderMaterial; var m_lum: ShaderMaterial; var m_casc: ShaderMaterial; var m_eau: ShaderMaterial
 var arbres_places := {}  # ombres douces au sol
+var cimes := {}          # tranche de riviere -> cimes des arbres [s, cote, distance a la rive, hauteur]
 
 func mat(nom: String, par := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % nom)
@@ -110,7 +111,24 @@ func terrain() -> void:
 			net.i.append(ut[q])
 		var ml := MeshInstance3D.new(); ml.mesh = net.maillage(m_sol); ml.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ajoute(ml, "Lit%d" % idx); idx += 1
 
+## Hauteur apparente de la rive (falaise ou cimes) vue du milieu de l'eau, ramenee sur un plan a 4 m du bord : sert aux reflets.
+func rive(s: float, cote: float) -> float:
+	var w := R.demi_largeur(s); var k := sqrt(1.0 + pow(R.dcx(s), 2.0)); var y := R.eau_y(s); var L0 := w + 4.0; var tan_ := 0.02; var d := 2.5
+	while d < 110.0:
+		tan_ = maxf(tan_, (hg(R.cx(s) + cote * (w + d) * k, s) - y) / (w + d)); d *= 1.25
+	for j in [-1, 0, 1]:
+		for q in cimes.get(int(floor(s / 6.0)) + j, []):
+			if q[1] == cote and absf(q[0] - s) < 5.0: tan_ = maxf(tan_, (q[3] - y) / (w + q[2]) * (1.0 - pow(absf(q[0] - s) / 5.0, 2.0)))
+	return tan_ * L0
+
 func eau() -> void:
+	var tons := Vector3.ZERO; var poids := 0.0
+	for e in b.arbres: var cl: Color = (e[2] as Color).srgb_to_linear(); tons += Vector3(cl.r, cl.g, cl.b) * float(e[1]); poids += float(e[1])
+	var hb: Color = (b.sol.herbe_b as Color).srgb_to_linear(); var ra: Color = (b.sol.roche_a as Color).lerp(b.sol.roche_b, 0.45).srgb_to_linear()
+	tons = tons / poids * 0.62 + Vector3(hb.r, hb.g, hb.b) * 0.30
+	m_eau.set_shader_parameter("rive_v", tons); m_eau.set_shader_parameter("rive_r", Vector3(ra.r, ra.g, ra.b)); m_eau.set_shader_parameter("rive_soleil", soleil)
+	var ls: Color = (b.soleil_c as Color).srgb_to_linear() * float(b.soleil_e); var la: Color = (b.ambiante as Color).srgb_to_linear() * float(b.ambiante_e)
+	m_eau.set_shader_parameter("rive_cs", Vector3(ls.r, ls.g, ls.b)); m_eau.set_shader_parameter("rive_ca", Vector3(la.r, la.g, la.b))
 	var L := []; 
 	var s := -72.0
 	while s < R.longueur + 260.0:
@@ -131,13 +149,13 @@ func eau() -> void:
 			for c in R.chutes:
 				if sj > c[0] - 0.4 and sj < c[0] + c[2] + 0.1: ch = 1.0 if c[2] < 6.0 else 0.35
 				bouillon = maxf(bouillon, smoothstep(c[0] - 2.0, c[0] + c[2], sj) * (1.0 - smoothstep(c[0] + c[2] + 1.0, c[0] + c[2] + 9.0, sj)))
-			var dy := (R.eau_y(sj + 0.1) - R.eau_y(sj - 0.1)) / 0.2
+			var dy := (R.eau_y(sj + 0.1) - R.eau_y(sj - 0.1)) / 0.2; var rg := rive(sj, -1.0); var rd := rive(sj, 1.0)
 			for i in nc:
 				var x: float = R.cx(sj) + U[i] * w * k
 				var prof := clampf((y - R.sol(x, sj)) / 2.2, 0.0, 1.0)
 				for c in R.chutes: prof = maxf(prof, 0.80 * smoothstep(c[0] - 6.5, c[0] - 0.8, sj) * (1.0 - smoothstep(c[0], c[0] + 0.5, sj)) * (1.0 - pow(minf(absf(U[i]), 1.0), 5.0)))
 				if ch > 0.0: prof = maxf(prof, 0.6 * (1.0 - smoothstep(0.7, 1.05, absf(U[i]))))
-				g.p(Vector3(x, y, -sj), Vector3(0, 1, dy).normalized(), Vector2(U[i] * w, sj), Color(prof, clampf(maxf(R.remous(sj), bouillon * 0.95), 0, 1), ch, lumiere(x, sj, y)))
+				g.p(Vector3(x, y, -sj), Vector3(0, 1, dy).normalized(), Vector2(U[i] * w, sj), Color(prof, clampf(maxf(R.remous(sj), bouillon * 0.95), 0, 1), ch, lumiere(x, sj, y))); g.perso.append_array([rg, rd, w + 4.0, R.dcx(sj)])
 		for j in j1 - j0:
 			for i in nc - 1:
 				var a := j * nc + i
@@ -202,6 +220,8 @@ func foret() -> void:
 				var tr := Transform3D(base_rot(rng.randf_range(0.75, 1.35) * (0.8 if t < 6 else 1.0)), q)
 				var cc := teinte(esp[e][2])
 				T[e].append(tr); C[e].append(cc)
+				var tr_s := int(floor(s / 6.0)); if not cimes.has(tr_s): cimes[tr_s] = []
+				cimes[tr_s].append([s, cote, t, q.y + tr.basis.y.length() * (6.6 if esp[e][0] == "feuillu" else 9.5)])
 			for k in int(75 * minf(b.densite, 1.2)):
 				var s := s0 + rng.randf() * 50.0; var t := 46.0 + rng.randf() * 130.0
 				var q := pt(s, cote, t)
