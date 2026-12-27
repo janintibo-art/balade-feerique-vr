@@ -12,7 +12,7 @@ uniform float vitesse = 1.0;
 uniform float jour = 1.0;
 uniform float houle = 0.34;
 global uniform float temps_eau;
-varying vec3 wp;
+varying vec3 wp; varying float crete;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 uniform sampler2D ecran : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D fond_ecran : hint_depth_texture, repeat_disable, filter_nearest;
@@ -36,8 +36,8 @@ void vertex(){
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
 	float a=0.03+houle*COLOR.g*(1.0-COLOR.b);
 	float s=-wp.z;
-	float y=a*(sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7))*smoothstep(0.0,0.25,COLOR.r);
-	VERTEX.y+=y;
+	float o=sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7); crete=o*0.3125+0.5;
+	VERTEX.y+=a*o*smoothstep(0.0,0.25,COLOR.r)+0.15*sin(wp.x*1.9+2.0*sin(wp.x*0.7))*COLOR.b*(1.0-COLOR.g);
 }
 void fragment(){
 	// deux vitesses constantes (jamais une vitesse qui varie dans l'espace : la texture se dechirerait avec le temps)
@@ -87,15 +87,18 @@ void fragment(){
 	}
 #endif
 	vec3 fond=mix(clair,profond,smoothstep(0.15,1.25,COLOR.r));
-	float m1=texture(bruit,vec2(u.x*0.16,u.y*0.10-temps_eau*0.10*vr)).r;
-	float m2=texture(bruit,vec2(u.x*0.43+0.5,u.y*0.24-temps_eau*0.21*vr)).r;
-	float ecume=m1*0.55+m2*0.65;
+	vec3 m1=texture(bruit,vec2(u.x*0.16,u.y*0.10-temps_eau*0.10*vr)).rgb;
+	vec3 m2=texture(bruit,vec2(u.x*0.43+0.5,u.y*0.24-temps_eau*0.21*vr)).rgb;
+	// l'ecume est epaisse sur la crete des vagues et s'effiloche en dentelle dans les creux
+	float ecume=m1.r*0.55+m2.r*0.65+COLOR.g*(1.0-COLOR.b)*(0.11*smoothstep(0.36,0.04,m2.g)+0.22*smoothstep(0.34,0.03,m1.g)-0.06);
 	float bord=smoothstep(0.20,0.0,COLOR.r);
-	float seuil=1.02-0.52*COLOR.g-0.40*bord-0.62*COLOR.b;
-	float e=smoothstep(seuil-0.05,seuil+0.12,ecume)*clamp(COLOR.g*2.0+bord*0.8+COLOR.b*2.0,0.0,1.0);
+	float bas=clamp(COLOR.g*1.8-0.68,0.0,1.0); // dans une chute : 0 a la levre, encore lisse et verte, 1 au pied, tout blanc
+	float seuil=1.02-COLOR.g*mix(0.17+0.48*crete,0.52,COLOR.b)-0.40*bord-0.62*COLOR.b+0.62*COLOR.b*(1.0-COLOR.b)*(1.0-bas);
+	float e=smoothstep(seuil-0.05,seuil+mix(0.12,0.24,COLOR.g*(1.0-COLOR.b)),ecume)*clamp(COLOR.g*2.0+bord*0.8+COLOR.b*2.0,0.0,1.0);
 	float caus=pow(1.0-texture(bruit,u*0.17+n*0.10+vec2(0.0,-temps_eau*0.02)).g,6.0);
 	vec3 base=fond*(0.62+0.45*caus*(1.0-COLOR.r*0.8));
-	vec3 blanc=mix(vec3(0.80,0.88,0.92),mix(clair*0.75,vec3(0.86,0.93,0.96),smoothstep(0.40,0.74,m1*0.5+m2*0.62)),COLOR.b);
+		float dru=smoothstep(seuil+0.02,seuil+0.42,ecume);
+	vec3 blanc=mix(mix(mix(clair,vec3(0.62,0.76,0.82),0.70),vec3(0.86,0.92,0.95),dru),mix(clair*(0.42+0.55*m2.b),vec3(0.86,0.93,0.96)*(0.78+0.30*m1.b),smoothstep(0.60-0.28*bas,0.98-0.32*bas,m1.r*0.5+m2.r*0.62+(m2.g-0.4)*0.16)),COLOR.b);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	ALBEDO=mix(base*(1.0-fr),blanc,e);
 #else
@@ -108,5 +111,5 @@ void fragment(){
 	EMISSION+=base*0.30*jour*(1.0-fr)*(1.0-e);
 #endif
 	ROUGHNESS=mix(0.09,0.7,e); SPECULAR=0.6; METALLIC=0.0;
-	ALPHA=clamp(mix(0.26,0.95,smoothstep(0.04,0.60,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0)*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2);
+	ALPHA=clamp(mix(0.26,0.95,smoothstep(0.04,0.60,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0)*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2)*mix(1.0,smoothstep(0.02,0.20,COLOR.r+(m2.r-0.55)*0.55),COLOR.b); // les bords d'une chute s'effilochent
 }

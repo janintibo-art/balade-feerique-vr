@@ -44,6 +44,7 @@ func demarrer_vr() -> bool:
 	get_viewport().use_xr = true
 	vr = true
 	recentre_a_faire = 20
+	if not Monde.mobile: cadence = 90.0 # valeur courante sur PC, si le casque ne donne pas la sienne
 	if Monde.mobile:
 		xr.set_cpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH); xr.set_gpu_level(OpenXRInterface.PERF_SETTINGS_LEVEL_SUSTAINED_HIGH)
 		if Monde.niveau == 2: get_viewport().msaa_3d = Viewport.MSAA_4X

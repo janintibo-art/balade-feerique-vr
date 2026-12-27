@@ -17,6 +17,14 @@ func _ready() -> void:
 			var s := float(q[1])
 			if m.bateau: m.bateau.pos = Vector3(m.monde.R.cx(s), m.monde.R.eau_y(s), -s); m.bateau.cap = atan2(-m.monde.R.dcx(s), 1.0)
 			else: m.canyon.oeil = Vector3(m.monde.R.cx(s), m.monde.R.eau_y(s) + 1.2, -s); m.canyon.s_min = s - 1.0; while m.canyon.idx < m.monde.R.chutes.size() and m.monde.R.chutes[m.canyon.idx][0] < s: m.canyon.idx += 1
+		if OS.get_environment("CADENCE") != "":
+			j.cadence = float(OS.get_environment("CADENCE")); await get_tree().create_timer(9.0).timeout
+		else: m.monde._t_pc = -1e9 # mesure brute : pas d'ajustement automatique
+		for f in OS.get_environment("ESSAI").split(",", false): # mesurer un allegement a la fois : miroir, ombre, lueur, echelle=0.8
+			if f == "miroir": for n in m.monde.find_children("Eau*", "MeshInstance3D", true, false): (n.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("miroir", 0.0)
+			elif f == "ombre": m.monde.soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; m.monde.soleil.directional_shadow_max_distance = 60.0; RenderingServer.directional_shadow_atlas_set_size(2048, true)
+			elif f == "lueur": m.monde.env.glow_enabled = false
+			elif f.begins_with("echelle"): get_viewport().scaling_3d_scale = float(f.get_slice("=", 1))
 		for i in 60: await get_tree().process_frame
 		var g := 0.0; var c := 0.0; var pire := 0.0; var n := 240; var t0 := Time.get_ticks_usec()
 		for i in n:

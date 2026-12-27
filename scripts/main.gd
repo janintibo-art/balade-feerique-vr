@@ -302,7 +302,8 @@ func _process(dt0: float) -> void:
 	elif etat == Etat.MENU: joueur.placer(joueur.base)
 	elif etat == Etat.PAUSE: joueur.placer(joueur.base)
 	var tete := joueur.cam.global_position
-	if Monde.mobile and joueur.vr: monde.surveiller(dt0, joueur)
+	if not Monde.mobile: monde.surveiller_pc(dt0, joueur.lire_cadence() if joueur.vr else 60.0)
+	elif joueur.vr: monde.surveiller(dt0, joueur)
 	if course: course.cadran.visible = etat == Etat.JEU   # rien ne se dessine par-dessus le menu de pause
 	if vie and course: vie.viser = course.prochaine(); vie.apres = course.prochaine(1)
 	if vie: vie.actualiser(dt, tete, 8.0 if canyon else (13.0 if bateau else 9.0))

@@ -38,7 +38,9 @@ Toutes les versions sont sur la [page des versions](https://github.com/janintibo
 
 Après le compte à rebours, passez dans les portes de lumière, à droite, à gauche et même en plein vol. Une porte manquée coûte 5 secondes. À l'arrivée, le temps donne une médaille d'or, d'argent ou de bronze, et le jeu garde votre record sur chaque parcours.
 
-![L'arrivée et sa médaille](docs/captures/medaille.jpg)
+| | |
+| --- | --- |
+| ![Une grande chute vue d'en bas](docs/captures/chute.jpg) | ![L'arrivée et sa médaille](docs/captures/medaille.jpg) |
 
 ## Installer
 
@@ -67,6 +69,8 @@ Les quatre balades et les quatre parcours extrêmes se jouent du début à la fi
 ![Le rafting avec les réglages Quest](docs/captures/quest.jpg)
 
 Sur Quest, la lumière est calculée plus simplement et la végétation est moins dense. Si le casque peine, le jeu retire tout seul du feuillage lointain.
+
+Sur PC, le jeu mesure le temps de la carte graphique et règle seul la finesse de l'image pour tenir la cadence du casque.
 
 ## Fabriquer le jeu soi-même
 

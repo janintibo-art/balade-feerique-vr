@@ -16,9 +16,12 @@ func charger(c: String) -> void:
 	lointain = decor.get_node("Lointain")
 	decor.name = "Decor"
 	if mobile: materiaux_quest(decor); alleger(decor)
-	ciel(); motes()
+	ciel(); motes(); Eclats.teinter(b)
+	if not mobile: RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true); if finesse > 0: affiner()
 	for m in decor.get_children():
 		if m is Marker3D: embrun(m)
+	for h: Array in R.chutes:
+		if h[2] < 6.0 and h[1] > 1.2: pied_de_chute(float(h[0]) + float(h[2]))
 
 func ciel() -> void:
 	var we := WorldEnvironment.new(); env = Environment.new(); we.environment = env; add_child(we)
@@ -54,19 +57,28 @@ func motes() -> void:
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = m; n.custom_aabb = AABB(Vector3(-5000, -500, -5000), Vector3(10000, 1000, 10000))
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n)
 
+## Au pied d'une grande chute : un rideau de brume sur toute la largeur, et des gouttes qui sautent.
+func pied_de_chute(s: float) -> void:
+	var w := R.demi_largeur(s) * 0.85 * sqrt(1.0 + pow(R.dcx(s), 2.0)); var tr := Transform3D(Basis(), Vector3(R.cx(s), R.eau_y(s) + 0.35, -s)) # la levre des chutes suit l'axe x
+	var p := Eclats.brume(10 if mobile else 34, Vector3(0, 1.1, -1.5), 1.0, 5.6, 4.6); p.one_shot = false; p.explosiveness = 0.0; p.preprocess = 4.6; p.emitting = true; p.transform = tr.translated_local(Vector3(0, 0, -1.4)); p.visibility_range_end = 150.0
+	var pm: ParticleProcessMaterial = p.process_material; pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(w * 1.1, 0.2, 2.2); pm.gravity = Vector3(0, -0.25, 0); pm.spread = 40.0; pm.damping_min = 0.1; pm.damping_max = 0.4
+	(p.draw_pass_1 as QuadMesh).material = matiere_brume(R.eau_y(s), 1.0 if mobile else 0.62); add_child(p)
+	if mobile: return
+	var q := Eclats.gouttes(90, Vector3(0, 3.6, 0), 34.0, 1.0, 0.95, Vector2(0.03, 0.09)); q.one_shot = false; q.explosiveness = 0.0; q.preprocess = 1.0; q.emitting = true; q.transform = tr; q.visibility_range_end = 70.0
+	var qm: ParticleProcessMaterial = q.process_material; qm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; qm.emission_box_extents = Vector3(w, 0.1, 0.5); add_child(q)
+
+## Brume d'un lieu : eclairee par son ombre et un peu de soleil, fondue a la hauteur de l'eau.
+func matiere_brume(eau: float, force: float) -> ShaderMaterial:
+	var mb := ShaderMaterial.new(); mb.shader = load("res://shaders/brume.gdshader"); mb.render_priority = 4; mb.set_shader_parameter("bruit", load("res://assets/bruit.png")); mb.set_shader_parameter("eau", eau); mb.set_shader_parameter("force", force)
+	var c := (b.ambiante as Color).srgb_to_linear() * float(b.ambiante_e) + (b.soleil_c as Color).srgb_to_linear() * float(b.soleil_e) * 0.15
+	mb.set_shader_parameter("teinte", Color(minf(c.r, 0.9), minf(c.g, 0.9), minf(c.b, 0.9)).linear_to_srgb()); return mb
+
+## Au pied d'une cascade de la rive.
 func embrun(m: Marker3D) -> void:
-	var p := GPUParticles3D.new(); p.amount = 6 if mobile else 26; p.lifetime = 2.6; p.position = m.global_position; p.preprocess = 2.0
-	var t: float = m.get_meta("taille") * (0.8 if mobile else 1.0)
-	var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(t, 0.2, t * 0.7)
-	pm.direction = Vector3.UP; pm.spread = 50; pm.initial_velocity_min = 0.6; pm.initial_velocity_max = 2.0; pm.gravity = Vector3(0, -0.35, 0)
-	pm.scale_min = 0.7; pm.scale_max = 1.6
-	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0)); g.set_color(1, Color(1, 1, 1, 0)); g.add_point(0.3, Color(1, 1, 1, 0.20))
-	var gt := GradientTexture1D.new(); gt.gradient = g; pm.color_ramp = gt; p.process_material = pm
-	var q := QuadMesh.new(); q.size = Vector2(t, t)
-	var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.albedo_texture = load("res://assets/halo.png"); sm.vertex_color_use_as_albedo = true; sm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	sm.albedo_color = (b.brume as Color).lerp(Color.WHITE, 0.6); sm.disable_receive_shadows = true
-	q.material = sm; p.draw_pass_1 = q; p.visibility_range_end = 140.0; add_child(p)
+	for h: Array in R.chutes: if h[2] < 6.0 and h[1] > 1.2 and absf(-m.global_position.z - float(h[0]) - float(h[2]) - 1.0) < 0.6: return # deja fait par pied_de_chute
+	var t: float = m.get_meta("taille"); var p := Eclats.brume(4 if mobile else 16, Vector3(0, 1.3, 0), 1.0, t * 1.7, 3.6); p.one_shot = false; p.explosiveness = 0.0; p.preprocess = 3.6; p.emitting = true; p.position = m.global_position; p.visibility_range_end = 140.0
+	var pm: ParticleProcessMaterial = p.process_material; pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(t * 0.8, 0.2, t * 0.6); pm.gravity = Vector3(0, -0.25, 0); pm.spread = 45.0; pm.damping_min = 0.1; pm.damping_max = 0.4
+	(p.draw_pass_1 as QuadMesh).material = matiere_brume(m.global_position.y - 0.3, 0.9 if mobile else 0.60); add_child(p)
 
 func _process(dt: float) -> void:
 	temps += dt
@@ -137,6 +149,33 @@ func regler_quest(fam: String, r: Array) -> void:
 	for m in _quest.get(fam, []):
 		m.set_shader_parameter("q_soleil", Vector3(cs.r, cs.g, cs.b)); m.set_shader_parameter("q_amb", Vector3(ca.r, ca.g, ca.b) * float(r[0]))
 		m.set_shader_parameter("q_voile", Vector3(ca.r, ca.g, ca.b) * float(r[2])); m.set_shader_parameter("q_reflet", float(r[3]))
+
+## Sur PC, on mesure le temps de la carte graphique et l'on choisit la finesse d'image qui tient la cadence du casque.
+## Chaque ligne : echelle de l'image, lissage des bords, vrais reflets, lueur, puis le cout mesure par rapport a la premiere.
+const FINESSES := [[1.0, Viewport.MSAA_4X, true, true, 1.0], [1.0, Viewport.MSAA_2X, true, true, 0.86], [0.85, Viewport.MSAA_2X, true, true, 0.66], [0.72, Viewport.MSAA_2X, false, true, 0.47], [0.62, Viewport.MSAA_2X, false, false, 0.34]]
+static var finesse := 0
+var _t_pc := -2.0
+var _ms_pc := 0.0
+var _n_pc := 0
+var _avis := 0
+func surveiller_pc(dt: float, cadence: float) -> void:
+	_t_pc += dt
+	if _t_pc < 0.0: return
+	_ms_pc += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()); _n_pc += 1
+	if _t_pc < 2.0: return
+	var ms := _ms_pc / _n_pc; _t_pc = 0.0; _ms_pc = 0.0; _n_pc = 0
+	var budget := 1000.0 / cadence * 0.86; var vise := finesse; var ici: float = FINESSES[finesse][4]
+	if ms > budget:
+		while vise < FINESSES.size() - 1 and ms * float(FINESSES[vise][4]) / ici > budget * 0.92: vise += 1
+	elif finesse > 0 and ms * float(FINESSES[finesse - 1][4]) / ici < budget * 0.72: vise = finesse - 1
+	_avis = _avis + 1 if vise != finesse else 0
+	if _avis < 2: return
+	_avis = 0; finesse = vise; affiner(); print("Carte graphique : %.1f ms pour %.1f ms possibles, finesse %d" % [ms, budget, finesse])
+
+func affiner() -> void:
+	var f: Array = FINESSES[finesse]; var vp := get_viewport(); vp.scaling_3d_scale = f[0]; vp.msaa_3d = f[1]; env.glow_enabled = f[3]
+	for n in get_node("Decor").get_children():
+		if n is MeshInstance3D and n.name.begins_with("Eau"): ((n as MeshInstance3D).mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("miroir", 1.0 if f[2] else 0.0)
 
 ## Surveille la fluidite : deux mesures faibles de suite, et l'on adoucit les bords un peu moins puis l'on retire du feuillage lointain.
 var _t_mesure := -3.0   # laisse passer les premieres secondes
