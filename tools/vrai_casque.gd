@@ -5,6 +5,7 @@ var m: Node; var j: Joueur; var xr: OpenXRInterface; var rates := 0; var vus := 
 func verif(quoi: String, ok: bool) -> void:
 	if not ok: rates += 1
 	print("   ", "ok   " if ok else "ECHEC", "  ", quoi)
+func _presence(la: bool) -> void: print("      presence du joueur : ", la)   # pas une fonction anonyme : le moteur OpenXR vit plus longtemps que GDScript, et plante en l'effacant
 func secondes() -> float: return (Time.get_ticks_msec() - debut) / 1000.0
 func attendre(f: Callable, quoi: String, patience := 300.0) -> void:
 	var t := secondes()
@@ -28,7 +29,7 @@ func _ready() -> void:
 	print("      moteur : ", xr.get_system_info(), ", image par oeil ", xr.get_render_target_size(), ", vues ", xr.get_view_count())
 	for s: String in ["session_begun", "session_synchronized", "session_visible", "session_focussed", "session_stopping", "session_loss_pending", "instance_exiting", "pose_recentered"]:
 		xr.connect(s, func() -> void: vus[s] = vus.get(s, 0) + 1; print("      annonce %s a %.1f s" % [s, secondes()]))
-	xr.user_presence_changed.connect(func(la: bool) -> void: print("      presence du joueur : ", la))
+	xr.user_presence_changed.connect(_presence)
 	m = load("res://scenes/main.tscn").instantiate(); add_child(m); j = m.joueur
 	verif("le jeu passe en mode casque", j.vr and get_viewport().use_xr)
 	await attendre(func() -> bool: return m.etat == 0, "menu affiche")
