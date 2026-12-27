@@ -16,10 +16,11 @@
 - Les pales du kayak entrent droites dans l'eau avec la prise naturelle des manettes.
 - Le panneau d'arrivée reste devant soi quand le bateau glisse encore.
 - Le chrono du mode Extrême est fixé au bateau : il reste lisible dans les vagues.
-- La vue se recentre d'elle-même quand on met le casque après le lancement ou qu'on s'assoit au départ. Le jeu se met en pause quand on retire le casque.
+- La vue se recentre d'elle-même quand on met le casque après le lancement ou qu'on s'assoit au départ. Le jeu se met en pause quand on retire le casque, et se ferme quand on le quitte depuis SteamVR ou Quest Link.
+- Sur Quest, tout se prépare pendant l'écran noir du chargement : l'image ne se fige plus au premier lancement.
 
 Le `.exe` n'a pas de signature payante : Windows peut afficher un avertissement au premier lancement.
 
 L'APK est signé avec une clé différente à chaque version : retirez l'ancienne version du casque avant d'installer la nouvelle.
 
-Cette version a été essayée sur PC avec un casque et des manettes simulés. Elle n'a pas encore été essayée dans un vrai casque : vos retours sont précieux.
+Cette version a été essayée avec un casque et des manettes virtuels, en rendu PC et en rendu Quest. Elle n'a pas encore été essayée dans un vrai casque : vos retours sont précieux.

@@ -99,30 +99,44 @@ func _charger(cle: String) -> void:
 
 ## La premiere fois qu'un effet est dessine, la puce du Quest doit le preparer, et l'image se fige. On dessine donc un objet de
 ## chaque sorte derriere le voile noir, meme loin ou dans le dos, avec les gerbes, les lotus et la medaille qui ne viendront que plus
-## tard ; une fois sans lampe, une fois a la lueur du lampion s'il y en a un, car ce sont deux programmes. (Sur PC, Godot s'en charge.)
+## tard ; et une seconde fois a la lueur du lampion s'il voyage avec le bateau, car c'est un autre programme. Les objets viennent peu
+## a peu devant la camera, pour que le texte d'attente avance au lieu de rester fige. (Sur PC, Godot s'en charge.)
 static var _prets := {}   # parcours deja prepares, et matieres gardees en memoire pour qu'elles le restent
 func _preparer_effets() -> void:
 	var ici := monde.cle + mode
 	if not Monde.mobile or _prets.has(ici): return
 	_prets[ici] = true; joueur.attente.visible = true
+	var vue := joueur.cam.cull_mask; joueur.cam.cull_mask = Joueur.ETAGE_NOIR   # le voile et le texte seulement
 	await get_tree().process_frame   # ce que l'on vient de ranger (le ponton du menu) est encore la jusqu'a la fin de l'image
+	for l: Light3D in find_children("*", "Light3D", true, false): l.layers |= Joueur.ETAGE_NOIR   # sans le soleil, ce serait encore un autre programme
 	var modeles := [Eclats.gouttes(8, Vector3.UP, 30.0, 0.1, 4.0), Eclats.brume(4, Vector3.UP, 0.1, 0.5, 4.0), Formes.medaille(METAUX[0])]
 	for n: Node3D in modeles: add_child(n); n.position = Vector3(0, -400, 0)
 	for p: GPUParticles3D in modeles.slice(0, 2): p.emitting = true
 	vie._gerbe(Vector3(0, -400, 0))
 	var vus := {}; var forces := []; var lampes := find_children("*", "OmniLight3D", true, false).filter(func(l: Node3D) -> bool: return l.is_visible_in_tree())
 	for n: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
-		if not n.is_visible_in_tree(): continue
+		if not n.is_visible_in_tree() or n.layers & Joueur.ETAGE_NOIR: continue
 		var neuf := false
 		for q: Array in _sortes(n): if not vus.has(q[0]): vus[q[0]] = true; _prets[q[0]] = q[1]; neuf = true
-		if neuf: forces.append([n, n.extra_cull_margin, n.visibility_range_begin, n.visibility_range_end]); n.extra_cull_margin = 16000.0; n.visibility_range_begin = 0.0; n.visibility_range_end = 0.0
-	for l in lampes: l.visible = false
-	for i in 4: await get_tree().process_frame
+		if neuf: forces.append([n, n.extra_cull_margin, n.visibility_range_begin, n.visibility_range_end, n.layers]); n.extra_cull_margin = 16000.0; n.visibility_range_begin = 0.0; n.visibility_range_end = 0.0
+	forces.sort_custom(func(x: Array, y: Array) -> bool: return x[0] is GPUParticles3D and not y[0] is GPUParticles3D)   # les jets d'abord : ils durent peu
+	var passes := 2 if mode == "canoe" else 1; var debut := Time.get_ticks_msec(); var texte := joueur.attente.text
+	for p in passes:
+		for l in lampes: l.visible = p == 1
+		var i := 0; var lot := 1
+		while i < forces.size():
+			for f in forces.slice(i, i + lot): if is_instance_valid(f[0]): f[0].layers = f[4] | Joueur.ETAGE_NOIR
+			i += lot; var t := Time.get_ticks_msec(); await get_tree().process_frame
+			lot = 1 if Time.get_ticks_msec() - t > 30 else mini(lot * 2, 16)   # vite, si tout est deja pret
+			if Time.get_ticks_msec() - debut > 800: joueur.attente.text = "%s\n%d %%" % [texte, int(100.0 * (float(i) / forces.size() + p) / passes)]
+		for k in 3: await get_tree().process_frame
+		for f in forces: if is_instance_valid(f[0]): f[0].layers = f[4]
 	for l in lampes: l.visible = true
-	if lampes.size(): for i in 3: await get_tree().process_frame
 	for f in forces: if is_instance_valid(f[0]): f[0].extra_cull_margin = f[1]; f[0].visibility_range_begin = f[2]; f[0].visibility_range_end = f[3]
 	for n in modeles: n.queue_free()
-	joueur.attente.visible = false
+	joueur.cam.cull_mask = vue
+	for k in 3: await get_tree().process_frame   # la vraie vue du depart
+	joueur.attente.visible = false; joueur.attente.text = texte
 
 ## Ce qui oblige la puce graphique a preparer un programme de plus : [cle, matiere a garder].
 static func _sortes(n: GeometryInstance3D) -> Array:

@@ -23,6 +23,7 @@ var _avant := {}
 var _presse := {}
 var recentre_a_faire := 0      # en images ou la tete est suivie
 var recentre_doux := false     # vrai : ne rien changer si la tete est deja a sa place
+const ETAGE_NOIR := 1 << 19   # voile et texte d'attente : ce que la camera voit encore pendant la preparation des effets
 enum Veille {AUCUNE, MENU, JEU}
 var veille := Veille.AUCUNE
 var _depose := true            # le casque n'est pas encore sur la tete
@@ -44,8 +45,8 @@ func _ready() -> void:
 	var s := SphereMesh.new(); s.radius = 0.5; s.height = 1.0; s.radial_segments = 24; s.rings = 16
 	voile_m = ShaderMaterial.new(); voile_m.shader = load("res://shaders/tunnel.gdshader"); voile_m.render_priority = 120
 	var v := MeshInstance3D.new(); v.mesh = s; v.material_override = voile_m; v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cam.add_child(v); voile = v
-	attente = Panneau.texte("La rivière s'éveille…", 0.07, Color(1.0, 0.90, 0.78)); attente.position = Vector3(0, -0.05, -2.0); attente.no_depth_test = true; attente.render_priority = 126; attente.outline_render_priority = 125; attente.visible = false; cam.add_child(attente)
+	cam.add_child(v); voile = v; v.layers |= ETAGE_NOIR
+	attente = Panneau.texte("La rivière s'éveille…", 0.07, Color(1.0, 0.90, 0.78)); attente.position = Vector3(0, -0.05, -2.0); attente.no_depth_test = true; attente.render_priority = 126; attente.outline_render_priority = 125; attente.visible = false; attente.layers |= ETAGE_NOIR; cam.add_child(attente)
 
 ## Ce que le casque annonce, et qui s'en occupe (tools/casque.gd verifie que ces noms existent). user_presence_changed demande
 ## le reglage xr/openxr/extensions/user_presence.
