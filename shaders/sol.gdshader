@@ -7,8 +7,10 @@ uniform vec3 roche_a : source_color = vec3(0.30,0.28,0.30);
 uniform vec3 roche_b : source_color = vec3(0.58,0.52,0.48);
 uniform vec3 sable : source_color = vec3(0.72,0.62,0.46);
 uniform vec3 lueur : source_color = vec3(0.0);
-varying vec3 wp; varying vec3 wn;
-void vertex(){ wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; wn=normalize(mat3(MODEL_MATRIX)*NORMAL); }
+uniform float lueur_part = 0.0; // 0 = veines partout, 1 = seulement par plaques
+uniform float strates = 0.0;    // bandes de couleur du gres
+varying vec3 wp; varying vec3 wn; varying vec3 halo;
+void vertex(){ halo=CUSTOM0.rgb; wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; wn=normalize(mat3(MODEL_MATRIX)*NORMAL); }
 void fragment(){
 	vec3 t=texture(bruit,wp.xz*0.045).rgb;
 	vec3 t2=texture(bruit,wp.xz*0.31).rgb;
@@ -28,6 +30,11 @@ void fragment(){
 #endif
 	float strat=0.5+0.5*sin(wp.y*1.1+s1.b*9.0);
 	vec3 roche=mix(roche_a,roche_b,clamp(s1.r*0.75+strat*0.3+(s2.r-0.5)*0.9,0.0,1.0));
+	if(strates>0.0){
+		float yy=wp.y+(s1.b-0.5)*2.6; float b1=texture(bruit,vec2(yy*0.021,0.31)).r, b2=texture(bruit,vec2(yy*0.083,0.77)).r;
+		vec3 bande=mix(mix(roche_a*1.05,roche_b*vec3(0.98,0.86,0.80),smoothstep(0.34,0.52,b1)),vec3(0.95,0.80,0.62)*roche_b.r,smoothstep(0.58,0.68,b1));
+		roche=mix(roche,bande*(0.72+0.42*b2)*(0.78+0.44*s2.r),strates*(1.0-0.75*smoothstep(0.45,0.8,an.y)));
+	}
 	roche*=mix(0.90,1.04,smoothstep(0.0,0.25,s2.g))*mix(0.80,1.05,smoothstep(0.0,0.30,s1.g+(s2.r-0.5)*0.25));
 	vec3 herbe=mix(herbe_a,herbe_b,clamp(t.b*0.9+(t2.r-0.5)*1.1+COLOR.b*0.35-0.1,0.0,1.0));
 	herbe*=0.72+0.5*t2.r;
@@ -49,5 +56,5 @@ void fragment(){
 	vec3 gr=sign(det)*(dFdx(ht)*r1+dFdy(ht)*r2);
 	NORMAL=normalize(abs(det)*NORMAL-gr*smoothstep(70.0,12.0,length(VERTEX)));
 #endif
-	EMISSION=lueur*smoothstep(0.10,0.0,s1.g)*(1.0-veg)*0.6;
+	EMISSION=lueur*smoothstep(0.10,0.0,s1.g)*(1.0-veg)*0.6*mix(1.0,smoothstep(0.50,0.66,texture(bruit,vec2((wp.x+wp.z)*0.011,wp.y*0.021)).r),lueur_part)+col*halo;
 }

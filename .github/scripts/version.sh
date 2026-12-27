@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Donne à cette fabrication son numéro (0.1.N) dans les réglages d'export et dans le projet.
+# Donne à cette fabrication son numéro (0.2.N) dans les réglages d'export et dans le projet.
 set -euo pipefail
 N="${1:-1}"
 sed -i "s/^version\/code=.*/version\/code=${N}/" export_presets.cfg

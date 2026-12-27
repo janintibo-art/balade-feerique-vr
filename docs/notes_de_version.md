@@ -1,7 +1,15 @@
-**Quatre balades en réalité virtuelle : kayak, canoë, rafting et canyoning.**
+**Kayak, canoë, rafting et canyoning en réalité virtuelle, avec deux modes de jeu : Balade et Extrême.**
 
 - `BaladeFeerique_PCVR.exe` : pour PC. Avec un casque branché (SteamVR, Quest Link, Virtual Desktop…), le jeu s'ouvre dans le casque. Sans casque, il se joue à l'écran, au clavier et à la souris.
 - `BaladeFeerique_Quest.apk` : pour Meta Quest 2 et Quest 3 (à installer avec SideQuest ou `adb install`, le casque étant en mode développeur).
+
+**Nouveau dans la version 0.2**
+
+- Mode Extrême : quatre nouveaux paysages (volcan, glaciers, canyon rouge, gouffre aux cristaux), grandes chutes, tyrolienne, portes de lumière, chrono, médailles et records.
+- Mode Balade : les quatre promenades d'origine, toujours sans chrono.
+- Les arbres, les falaises et l'aurore se reflètent dans l'eau (version PC).
+- Les bateaux tournent mieux quand on pagaie d'un seul côté ou au stick.
+- Le panneau d'arrivée reste devant soi quand le bateau glisse encore.
 
 Le `.exe` n'a pas de signature payante : Windows peut afficher un avertissement au premier lancement.
 

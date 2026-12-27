@@ -1,6 +1,9 @@
 class_name Biomes extends RefCounted
 const ORDRE := ["kayak", "canoe", "rafting", "canyoning"]
-static func tous() -> Dictionary:
+const EXTREMES := ["kayak_x", "canoe_x", "rafting_x", "canyoning_x"]
+static func genre(cle: String) -> String: return cle.trim_suffix("_x")
+static func tous() -> Dictionary: return balades().merged(Extremes.tous())
+static func balades() -> Dictionary:
 	return {
 	"kayak": {
 		"titre": "Kayak", "lieu": "La rivière aux cerisiers", "ambiance": "Aube rose, cerisiers en fleurs et îles suspendues",
@@ -18,7 +21,7 @@ static func tous() -> Dictionary:
 		"motes": [Color(1.0, 0.72, 0.82), Color(1.0, 0.9, 0.8), 0.055, 0.9, 0.35], "iles": 7, "cristaux": 10, "champignons": 0, "lanternes": 16, "cascades": 5, "arches": [392, 800],
 	},
 	"canoe": {
-		"titre": "Canoë", "lieu": "La forêt des lanternes", "ambiance": "Nuit douce, aurore, lucioles et champignons lumineux",
+		"nuit": true, "titre": "Canoë", "lieu": "La forêt des lanternes", "ambiance": "Nuit douce, aurore, lucioles et champignons lumineux",
 		"graine": 23, "longueur": 900.0, "phases": [2.2, 0.3], "largeur": 8.0, "profondeur": 2.0, "courant": 1.5, "pente": 0.002,
 		"relief": 80.0, "falaise": 20.0,
 		"gorges": [[520, 600, 0.8]], "rapides": [], "lacs": [[330, 55, 24], [820, 70, 30]],

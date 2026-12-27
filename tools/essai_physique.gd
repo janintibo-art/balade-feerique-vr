@@ -8,10 +8,11 @@ class FauxJoueur extends Joueur:
 func _init() -> void: call_deferred("_go")
 func _go() -> void:
 	for g in OS.get_cmdline_user_args():
+		if not Biomes.tous().has(g): continue
 		var R := Riviere.new(Biomes.tous()[g])
 		var res := []
 		for essai in [Vector2.ZERO, Vector2(0, 1), Vector2(0.9, 0.3), Vector2(-0.9, 0.3), Vector2(0, -1)]:
-			var b := Embarcation.new(); root.add_child(b); b.preparer(g, R, 30.0); b.assistance = 0.0 if essai.x != 0.0 else 1.0
+			var b := Embarcation.new(); root.add_child(b); b.preparer(Biomes.genre(g), R, 30.0); b.assistance = 0.0 if essai.x != 0.0 else 1.0
 			var j := FauxJoueur.new(); root.add_child(j); j.ordre = essai
 			var p := Pagayeur.new(); root.add_child(p); p.preparer(b, j)
 			var c0 := b.cap; var vm := 0.0; var im := 0.0; var n := 0
@@ -24,7 +25,7 @@ func _go() -> void:
 		print("== ", g); for r in res: print("   ", r)
 		# descente complete, avec et sans pagayer
 		for o in [Vector2.ZERO, Vector2(0, 1)]:
-			var b := Embarcation.new(); root.add_child(b); b.preparer(g, R, 6.0)
+			var b := Embarcation.new(); root.add_child(b); b.preparer(Biomes.genre(g), R, 6.0)
 			var j := FauxJoueur.new(); root.add_child(j); j.ordre = o
 			var p := Pagayeur.new(); root.add_child(p); p.preparer(b, j)
 			var chocs := [0]; b.choc.connect(func(_f: float) -> void: chocs[0] += 1)

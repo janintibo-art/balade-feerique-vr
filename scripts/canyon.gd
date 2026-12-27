@@ -3,7 +3,7 @@ class_name Canyon extends Node3D
 signal plouf(force: float, ou: Vector3)
 signal indice(t: String)
 signal pas()
-enum E {MARCHE, SAUT, PLONGEE, ACCROCHE, RAPPEL, GLISSE}
+enum E {MARCHE, SAUT, PLONGEE, ACCROCHE, RAPPEL, GLISSE, TYRO}
 var R: Riviere
 var j: Joueur
 var etat := E.MARCHE
@@ -25,6 +25,9 @@ var pousse := 0.0
 var depart_acc := Vector3.ZERO
 var cran := false
 const PORTEE := 1.7
+var tyro_u := 0.0
+var tyro_v := 0.0
+var chariots := {}
 
 func preparer(r: Riviere, joueur: Joueur, s0: float) -> void:
 	R = r; j = joueur
@@ -35,6 +38,18 @@ func preparer(r: Riviere, joueur: Joueur, s0: float) -> void:
 		if act[i] == "rappel":
 			var c: Array = R.chutes[i]; var p := Formes.potence(PORTEE + 0.45 + float(c[2]), 3.0, float(c[1]) + 3.4); add_child(p)
 			var sp: float = c[0] - 0.15; p.position = Vector3(_xr(i), R.eau_y(c[0] - 1.0), -sp)
+
+		elif act[i] == "tyrolienne": chariots[i] = Formes.tyrolienne(cable(R, i, 0.0), cable(R, i, 1.0), func(u: float) -> Vector3: return cable(R, i, u)); add_child(chariots[i])
+
+## Point du cable de la tyrolienne i (u de 0 a 1), avec sa fleche.
+static func cable(r: Riviere, i: int, u: float) -> Vector3:
+	var c0: float = r.chutes[i][0]; var l: float = r.cfg.tyro[str(i)]; var s1 := c0 + l
+	var a := Vector3(r.cx(c0 - 0.6), r.eau_y(c0 - 1.0) + 2.02, -(c0 - 0.6)); var b := Vector3(r.cx(s1), r.eau_y(s1) + 2.55, -s1)
+	return a.lerp(b, u) + Vector3.DOWN * l * 0.030 * 4.0 * u * (1.0 - u)
+
+## Regard du joueur suspendu : un peu en dessous et en arriere de la poignee.
+func _pendu(u: float) -> Vector3:
+	var p := cable(R, idx, u); return p - R.tangente(-p.z) * 0.50 + Vector3.DOWN * 0.82
 
 func _xr(i: int) -> float: return R.cx(R.chutes[i][0])
 func _pieds(x: float, s: float) -> float: return maxf(R.sol(x, s), R.eau_y(s) - 1.20)
@@ -70,13 +85,14 @@ func actualiser(dt: float) -> void:
 					match type():
 						"saut": indice.emit("Avancez jusqu'au bord et laissez-vous tomber dans le bassin")
 						"rappel": indice.emit("Rappel : avancez jusqu'à la corde, saisissez-la avec les poignées\npuis descendez main après main (ou gardez la gâchette)" if j.vr else "Rappel : avancez jusqu'à la corde, puis gardez la touche avancer pour descendre")
-						"toboggan": indice.emit("Toboggan ! Avancez et laissez-vous glisser")
+						"toboggan": indice.emit("Toboggan ! Avancez et laissez-vous glisser" + ("\nDirigez-vous au stick gauche" if R.cfg.get("extreme", false) else ""))
+						"tyrolienne": indice.emit("Tyrolienne : avancez jusqu'au bord et saisissez la poignée" if j.vr else "Tyrolienne : avancez jusqu'au bord pour vous élancer")
 				match type():
 					"saut":
 						if d < 0.45: _va(E.SAUT); vit = R.tangente(c0) * 2.7 + Vector3.UP * 1.7
 					"toboggan":
 						if d < 0.2: _va(E.GLISSE); glisse_v = 2.4
-					"rappel":
+					"rappel", "tyrolienne":
 						if d < 0.75:
 							oeil.z = -(c0 - 0.75)
 							var veut := false
@@ -100,9 +116,10 @@ func actualiser(dt: float) -> void:
 			oeil += vit * dt; tunnel = 0.35
 			if t_etat > 2.4: _va(E.MARCHE)
 		E.ACCROCHE:
-			var c: Array = R.chutes[idx]; var k := smoothstep(0.0, 1.0, t_etat / 1.7); var haut := Vector3(_xr(idx), depart_acc.y - 0.25, -(float(c[0]) + float(c[2]) + PORTEE - 0.12))
+			var c: Array = R.chutes[idx]; var k := smoothstep(0.0, 1.0, t_etat / 1.7); var ty := type() == "tyrolienne"; var haut := _pendu(0.0) if ty else Vector3(_xr(idx), depart_acc.y - 0.25, -(float(c[0]) + float(c[2]) + PORTEE - 0.12))
+			if ty: k = smoothstep(0.0, 1.0, t_etat / 0.9)
 			oeil = depart_acc.lerp(haut, k) + Vector3.UP * sin(k * PI) * 0.12; tunnel = 0.35
-			if k >= 1.0: _va(E.RAPPEL); main_avant = [_mloc(0), _mloc(1)]
+			if k >= 1.0: _va(E.TYRO if ty else E.RAPPEL); tyro_u = 0.0; tyro_v = 2.0; main_avant = [_mloc(0), _mloc(1)]
 		E.RAPPEL:
 			var v := 0.0
 			if j.vr:
@@ -123,6 +140,13 @@ func actualiser(dt: float) -> void:
 			oeil.x = lerpf(oeil.x, R.cx(s) + cote, 1.0 - exp(-4.0 * dt)); oeil.z = -s; oeil.y = lerpf(oeil.y, R.eau_y(s) + 0.72, 1.0 - exp(-9.0 * dt)); tunnel = 0.55
 			for k in 2: j.vibrer(k, 0.12 + 0.05 * glisse_v, 0.02)
 			if s > c[0] + c[2] - 0.5: vit = R.tangente(s) * glisse_v * 0.8 + Vector3.DOWN * 2.2; plouf.emit(0.8, Vector3(oeil.x, R.eau_y(s), oeil.z)); _passer(); _va(E.PLONGEE)
+		E.TYRO:
+			var l: float = R.cfg.tyro[str(idx)]; var p0 := cable(R, idx, tyro_u); var p1 := cable(R, idx, minf(tyro_u + 0.01, 1.0)); var pe := (p0.y - p1.y) / maxf(p0.distance_to(p1), 0.01)
+			tyro_v = clampf(tyro_v + (9.8 * pe * 0.95 - tyro_v * tyro_v * 0.0095) * dt, 2.0, 15.0); tyro_v = minf(tyro_v, 4.0 + (1.0 - tyro_u) * l * 0.70)
+			tyro_u = minf(tyro_u + tyro_v * dt / l, 1.0); oeil = _pendu(tyro_u); tunnel = 0.45
+			(chariots[idx].get_node("Chariot") as Node3D).position = cable(R, idx, tyro_u)
+			for k in 2: j.vibrer(k, 0.06 + 0.012 * tyro_v, 0.02)
+			if tyro_u >= 1.0: vit = R.tangente(-oeil.z) * 3.6 + Vector3.DOWN * 1.0; plouf.emit(0.6, Vector3(oeil.x, eau, oeil.z)); _passer(); s_min = -oeil.z - 1.0; _va(E.PLONGEE)
 	# rotation par crans au stick droit (VR)
 	if j.vr:
 		var sx := j.stick(1).x
@@ -150,16 +174,35 @@ func _poser_mains() -> void:
 		var m: Node3D = mains[k]
 		if j.vr:
 			m.visible = true; var g := j.main_monde(k); m.global_transform = g * Formes.prise(k == 0)
-			if (etat == E.RAPPEL or etat == E.ACCROCHE) and j.grip(k) > 0.5:
+			if etat == E.TYRO or (etat == E.ACCROCHE and type() == "tyrolienne"): m.global_transform = _prise_tyro(k)
+			elif (etat == E.RAPPEL or etat == E.ACCROCHE) and j.grip(k) > 0.5:
 				# la main serree se pose sur la corde, a sa hauteur reelle
 				var co := _corde(); var x := Vector3.UP * (1.0 if k == 0 else -1.0); var z := oeil + Vector3(-0.25 if k == 0 else 0.25, -0.5, 0) - Vector3(co.x, g.origin.y, co.z); z = Vector3(z.x, 0, z.z).normalized()
 				m.global_transform = Transform3D(Basis(x, z.cross(x), z), Vector3(co.x, g.origin.y, co.z))
 		else:
-			m.visible = etat == E.RAPPEL or etat == E.ACCROCHE
+			m.visible = etat == E.RAPPEL or etat == E.ACCROCHE or etat == E.TYRO
+			if m.visible and type() == "tyrolienne": m.global_transform = _prise_tyro(k); continue
 			var sg := 1.0 if k == 1 else -1.0; var y := 0.12 * sg + (fposmod(oeil.y * sg * 0.9, 0.5) - 0.25) * 0.6
 			m.global_transform = Transform3D(Basis(Vector3.DOWN, Vector3.LEFT * sg, Vector3.FORWARD).orthonormalized(), Vector3(_xr(mini(idx, R.chutes.size() - 1)), oeil.y - 0.28 + y, oeil.z - 0.33))
 			if m.global_transform.basis.determinant() < 0: m.global_transform.basis = Basis(Vector3.DOWN, Vector3.RIGHT * sg, Vector3.BACK)
 
 func _corde() -> Vector3: var q := mini(idx, R.chutes.size() - 1); return Vector3(_xr(q), 0.0, -(float(R.chutes[q][0]) - 0.15 + PORTEE + 0.45 + float(R.chutes[q][2])))
+
+## Les deux mains serrees sur la poignee du chariot.
+func _prise_tyro(k: int) -> Transform3D:
+	var p := cable(R, idx, tyro_u if etat == E.TYRO else 0.0); var av := R.tangente(-p.z); var lat := av.cross(Vector3.UP).normalized(); var x := lat; var z := (Vector3.DOWN * 0.8 - av * 0.6).normalized()
+	return Transform3D(Basis(x, z.cross(x), z).orthonormalized(), p + Vector3.DOWN * 0.46 + lat * (-0.13 if k == 0 else 0.13))
+
+## Avant le depart : on peut regarder autour de soi, sans avancer.
+func patienter(dt: float) -> void:
+	j.tunnel = lerpf(j.tunnel, 0.0, 1.0 - exp(-6.0 * dt)); j.placer(Transform3D(Basis(Vector3.UP, cap), oeil)); _poser_mains()
+
+## Vitesse ressentie, pour le vent.
+func allure() -> float:
+	match etat:
+		E.TYRO: return tyro_v
+		E.GLISSE: return glisse_v
+		E.SAUT: return absf(vit.y) + 2.0
+	return 0.0
 
 func progres() -> float: return clampf(-oeil.z / (R.longueur - 16.0), 0.0, 1.0)

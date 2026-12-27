@@ -6,6 +6,7 @@ uniform vec3 ecorce : source_color = vec3(0.26,0.18,0.14);
 uniform float lueur = 0.0;
 uniform float vent = 1.0;
 uniform float jour = 1.0;
+uniform float givre = 0.0;
 varying vec3 teinte; varying float dist_cam;
 void vertex(){
 	teinte=INSTANCE_CUSTOM.rgb;
@@ -25,6 +26,7 @@ void fragment(){
 		ALPHA=t.a; ALPHA_SCISSOR_THRESHOLD=0.42;
 		vec3 c=teinte*teinte*t.rgb*1.12;
 		c=mix(c,c*vec3(1.18,1.05,0.72),COLOR.g*0.8);
+		c=mix(c,vec3(0.70,0.80,0.92),givre*smoothstep(0.42,0.86,COLOR.r)*(0.55+0.45*t.g));
 		ALBEDO=c*mix(0.34,1.08,COLOR.r);
 		BACKLIGHT=c*0.34*COLOR.r;
 		EMISSION=c*lueur*COLOR.r;

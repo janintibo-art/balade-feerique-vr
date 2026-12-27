@@ -1,5 +1,6 @@
 extends Node3D
 # Cherche les reglages de lumiere Quest qui se rapprochent le plus de l'image PC : -- monde vues... (references captures/ref_<monde>_<k>.png)
+# TEINTE=1 : part des reglages deja en place et ne cherche que la couleur
 func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var a := OS.get_cmdline_user_args(); Monde.mobile = true; Monde.niveau = 2
@@ -11,12 +12,17 @@ func _ready() -> void:
 		refs.append(reduit(Image.load_from_file("res://captures/ref_%s_%d.png" % [a[0], k])))
 	for i in 20: await get_tree().process_frame
 	var reg := {"sol": [1.0, 1.0, 0.0, 1.0], "feuillage": [1.0, 1.0, 0.0, 1.0], "eau": [1.0, 1.0, 0.0, 1.0]}
+	var teinte := OS.get_environment("TEINTE") != ""
+	if teinte:
+		for fam in reg:
+			reg[fam] = (Monde.REGLAGES_QUEST[a[0]][fam] as Array).duplicate()
+			while reg[fam].size() < 7: reg[fam].append(1.0)
 	for fam in reg: m.regler_quest(fam, reg[fam])
 	var meilleur: float = await erreur(m, cam, vues, refs); var depart := meilleur; var essais := 0; var t0 := Time.get_ticks_msec()
 	for tour in 3:
-		var pas := [1.35, 1.18, 1.08][tour] as float
+		var pas := ([1.22, 1.12, 1.06][tour] if teinte else [1.35, 1.18, 1.08][tour]) as float
 		for fam in ["sol", "feuillage", "eau"]:
-			for p in (4 if fam == "eau" else 3):
+			for p in ([4, 5, 6] if teinte else (range(4) if fam == "eau" else range(3))):
 				for sens in [1, -1]:
 					while Time.get_ticks_msec() - t0 < 42000:
 						var r: Array = reg[fam].duplicate()
@@ -33,7 +39,7 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://captures/q_%s_%d.png" % [a[0], k + 1])
 	var s := ""
-	for fam in reg: s += "\"%s\": [%.2f, %.2f, %.3f, %.2f], " % [fam, reg[fam][0], reg[fam][1], reg[fam][2], reg[fam][3]]
+	for fam in reg: s += "\"%s\": [%s], " % [fam, ", ".join(reg[fam].map(func(v: float) -> String: return "%.3f" % v if v < 0.2 else "%.2f" % v))]
 	print("\"%s\": {%s},   # ecart %.1f -> %.1f en %d essais" % [a[0], s.trim_suffix(", "), depart, meilleur, essais])
 	get_tree().quit()
 

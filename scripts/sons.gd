@@ -30,10 +30,11 @@ func flux(nom: String, en_boucle := false) -> AudioStreamWAV:
 	return s
 
 func ambiance(cle: String) -> void:
+	var extreme := cle.ends_with("_x")
 	musique.stream = flux("musique_" + cle, true); musique.volume_db = -30.0; musique.play()
 	create_tween().tween_property(musique, "volume_db", linear_to_db(maxf(volume_musique, 0.001)) - 7.0, 4.0)
-	regler("riviere", 0.42); regler("oiseaux", 0.0 if cle == "canoe" else 0.30); regler("nuit", 0.42 if cle == "canoe" else 0.0)
-	regler("vent", 0.12 if cle == "rafting" else 0.05); regler("rapide", 0.0); regler("corde", 0.0)
+	regler("riviere", 0.42); regler("oiseaux", 0.0 if cle == "canoe" or extreme else 0.30); regler("nuit", 0.42 if cle == "canoe" else 0.0)
+	regler("vent", 0.12 if cle == "rafting" or extreme else 0.05); regler("rapide", 0.0); regler("corde", 0.0)
 
 func regler(nom: String, v: float) -> void:
 	var p: AudioStreamPlayer = boucles[nom]
@@ -57,7 +58,8 @@ func jouer(nom: String, ou: Variant = null, vol := 1.0, hauteur := 1.0) -> void:
 		var p := AudioStreamPlayer3D.new(); p.stream = flux(nom); p.volume_db = linear_to_db(maxf(vol, 0.001)); p.pitch_scale = hauteur; p.bus = &"Monde"; p.unit_size = 4.0
 		add_child(p); p.global_position = ou; p.finished.connect(p.queue_free); p.play()
 
-const GAMMES := {"kayak": [2, 4, 6, 9, 11], "canoe": [9, 12, 14, 16, 19], "rafting": [7, 9, 11, 14, 16], "canyoning": [4, 6, 8, 11, 15]}
+const GAMMES := {"kayak": [2, 4, 6, 9, 11], "canoe": [9, 12, 14, 16, 19], "rafting": [7, 9, 11, 14, 16], "canyoning": [4, 6, 8, 11, 15],
+	"kayak_x": [2, 5, 7, 9, 12], "canoe_x": [4, 7, 9, 11, 14], "rafting_x": [9, 12, 14, 16, 19], "canyoning_x": [-1, 2, 4, 6, 9]}
 func note(cle: String, i: int, ou: Vector3) -> void:
 	var g: Array = GAMMES[cle]; var demi: int = g[i % 5] + 12 * ((i / 5) % 2) - 12
 	jouer("note", ou, 0.9, pow(2.0, demi / 12.0))

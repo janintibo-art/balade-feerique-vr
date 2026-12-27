@@ -9,10 +9,13 @@ var ouverts := 0
 var guide: Node3D
 var guide_pos := Vector3.ZERO
 var guide_t := 0.0
+var viser := Vector3.ZERO   # prochaine porte de lumiere, en Extreme
+var apres := Vector3.ZERO   # la porte d'apres
 var rng := RandomNumberGenerator.new()
 
 func preparer(m: Monde) -> void:
 	monde = m; R = m.R; cle = m.cle; rng.seed = int(m.b.graine) + 3
+	if monde.b.get("extreme", false): _oiseaux(); _guide(); return   # pas de fleurs fragiles dans les grands remous
 	_papillons(); _oiseaux(); _carpes(); _lotus(); _guide()
 
 func _multi(mesh: Mesh, mat: Material, pos: Vector3, coul: Array, fin: float) -> void:
@@ -112,7 +115,7 @@ static func _halo(c: Color, f: float) -> StandardMaterial3D:
 	return m
 
 func _guide() -> void:
-	guide = Node3D.new(); add_child(guide); var c := Color(1.0, 0.84, 0.50) if cle != "canoe" else Color(0.70, 1.0, 0.92)
+	guide = Node3D.new(); add_child(guide); var c := Color(1.0, 0.84, 0.50) if not monde.b.get("nuit", false) else Color(0.70, 1.0, 0.92)
 	for e in [[0.16, 2.2], [0.62, 0.55]]:
 		var q := QuadMesh.new(); q.size = Vector2(e[0], e[0]); var n := Formes.noeud(q, _halo(c, e[1]), "Halo", false); guide.add_child(n)
 	var t := GPUParticles3D.new(); t.amount = 46; t.lifetime = 2.2; t.local_coords = false; var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE; pm.emission_sphere_radius = 0.06; pm.gravity = Vector3(0, -0.10, 0); pm.initial_velocity_min = 0.02; pm.initial_velocity_max = 0.16; pm.spread = 180.0; pm.scale_min = 0.3; pm.scale_max = 1.2
@@ -124,6 +127,10 @@ func _guide() -> void:
 func actualiser(dt: float, joueur_pos: Vector3, avance: float) -> void:
 	guide_t += dt; var s := -joueur_pos.z + avance
 	var but := Vector3(R.cx(s) + sin(guide_t * 0.55) * 1.7, R.eau_y(s) + 1.75 + 0.45 * sin(guide_t * 0.9), -s + cos(guide_t * 0.4) * 1.4)
+	if viser != Vector3.ZERO and joueur_pos.distance_to(viser) < 40.0:
+		# vers la porte, puis au-dela vers la suivante : jamais arrete sur le passage
+		var d := joueur_pos.distance_to(viser); var suite := (apres if apres != Vector3.ZERO else viser + R.tangente(-viser.z) * 30.0) - viser
+		but = (joueur_pos.lerp(viser, avance / d) if d > avance else viser + suite.limit_length(avance - d)) + Vector3(0.0, 0.5 + 0.2 * sin(guide_t * 2.0), 0.0)
 	if guide_pos == Vector3.ZERO: guide_pos = but
 	guide_pos = guide_pos.lerp(but, 1.0 - exp(-2.2 * dt)); guide.global_position = guide_pos
 	for l in lotus:

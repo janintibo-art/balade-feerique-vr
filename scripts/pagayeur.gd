@@ -14,6 +14,8 @@ var cd := 1.0           # canoe au clavier : cote de la pagaie, change tous les 
 var coups := 0
 var th_avant := 0.0
 var repos := false
+const LEVIER := {"kayak": 1.9, "canoe": 2.4, "rafting": 1.1}   # virage des vrais gestes
+static func gestes_levier(b: Embarcation) -> float: return 1.8 if b.extreme and b.genre == "canoe" else float(LEVIER[b.genre])
 const TOLET := Vector3(0.98, 0.645, -0.42)
 
 func preparer(b: Embarcation, j: Joueur) -> void:
@@ -28,12 +30,7 @@ func preparer(b: Embarcation, j: Joueur) -> void:
 	for k in 2: jet.append(_gouttes())
 
 func _gouttes() -> GPUParticles3D:
-	var p := GPUParticles3D.new(); p.amount = 22; p.lifetime = 0.75; p.one_shot = true; p.explosiveness = 0.8; p.emitting = false; p.local_coords = false
-	var pm := ParticleProcessMaterial.new(); pm.direction = Vector3.UP; pm.spread = 42.0; pm.initial_velocity_min = 0.8; pm.initial_velocity_max = 2.4; pm.gravity = Vector3(0, -7.0, 0); pm.scale_min = 0.4; pm.scale_max = 1.3
-	p.process_material = pm
-	var q := QuadMesh.new(); q.size = Vector2(0.05, 0.05); var sm := StandardMaterial3D.new(); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	sm.albedo_texture = load("res://assets/halo.png"); sm.albedo_color = Color(0.92, 0.98, 1.0, 0.85); sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED; sm.render_priority = 4
-	q.material = sm; p.draw_pass_1 = q; add_child(p)
+	var p := Eclats.gouttes(26, Vector3(0, 1.9, 0), 46.0, 0.10, 0.75, Vector2(0.020, 0.050)); add_child(p); p.top_level = true
 	return p
 
 func eclabousser(k: int, ou: Vector3) -> void:
@@ -43,6 +40,8 @@ func eclabousser(k: int, ou: Vector3) -> void:
 func actualiser(dt: float) -> Array:
 	# en VR, pousser le stick gauche laisse les gestes se faire tout seuls (balade sans effort)
 	repos = joueur.vr and (joueur.stick(0).length() > 0.1 or ampli > 0.02)
+	bateau.gouverne = joueur.stick(0).x if repos or not joueur.vr else 0.0
+	bateau.levier = gestes_levier(bateau) if joueur.vr and not repos else 1.0
 	var h: Array = _mains_vr() if joueur.vr and not repos else _mains_pc(dt)
 	match genre:
 		"kayak": return _kayak(h)

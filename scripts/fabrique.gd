@@ -4,8 +4,10 @@ var R: Riviere; var b: Dictionary; var racine: Node3D
 var rng := RandomNumberGenerator.new()
 var soleil: Vector3
 var gx0 := 0.0; var gw := 0; var gh := 0; var gpas := 4.0; var grille := PackedFloat32Array()
-var m_sol: ShaderMaterial; var m_feuil: ShaderMaterial; var m_lum: ShaderMaterial; var m_casc: ShaderMaterial; var m_eau: ShaderMaterial
+var m_sol: ShaderMaterial; var m_feuil: ShaderMaterial; var m_lum: ShaderMaterial; var m_casc: ShaderMaterial; var m_eau: ShaderMaterial; var m_lave: ShaderMaterial
 var arbres_places := {}  # ombres douces au sol
+var lueurs := {}         # tranche de riviere -> halos poses sur la roche [position, couleur, rayon]
+var coulees := []        # cascades et laves deja posees [s, cote]
 var cimes := {}          # tranche de riviere -> cimes des arbres [s, cote, distance a la rive, hauteur]
 
 func mat(nom: String, par := {}) -> ShaderMaterial:
@@ -22,10 +24,15 @@ func construire(cle: String) -> Node3D:
 	var bs := Basis.from_euler(Vector3(deg_to_rad(b.soleil.x), deg_to_rad(b.soleil.y), 0)); soleil = bs.z.normalized()
 	var br := load("res://assets/bruit.png")
 	var ps: Dictionary = b.sol.duplicate(); ps["bruit"] = br; m_sol = mat("sol", ps)
-	m_feuil = mat("feuillage", {"atlas": load("res://assets/feuillage.png"), "lueur": b.get("feuille_lueur", 0.0), "jour": 0.40 if cle == "canoe" else 1.0})
-	m_lum = mat("lumineux"); m_casc = mat("cascade", {"bruit": br, "lueur": 0.05 if cle != "canoe" else 0.12, "teinte": b.eau.clair.lerp(Color.WHITE, 0.6)})
-	var pe: Dictionary = b.eau.duplicate(); pe["bruit"] = br; pe["nrm"] = load("res://assets/eau.png"); pe["vitesse"] = clampf(b.courant, 0.8, 2.6); pe["jour"] = 0.5 if cle == "canoe" else 1.0; m_eau = mat("eau", pe)
-	precalcul(); foret(); terrain(); eau(); rochers(); tapis(); cascades(); arches(); iles(); merveilles(); montagnes()
+	m_feuil = mat("feuillage", {"atlas": load("res://assets/feuillage.png"), "lueur": b.get("feuille_lueur", 0.0), "jour": 0.40 if b.get("nuit", false) else 1.0, "givre": b.get("givre", 0.0)})
+	m_lum = mat("lumineux", {"force": b.get("eclat", 0.75)}); m_casc = mat("cascade", {"bruit": br, "lueur": 0.12 if b.get("nuit", false) else 0.05, "teinte": b.eau.clair.lerp(Color.WHITE, 0.6)})
+	var pe: Dictionary = b.eau.duplicate(); pe["bruit"] = br; pe["nrm"] = load("res://assets/eau.png"); pe["vitesse"] = clampf(b.courant, 0.8, 2.6); pe["jour"] = 0.5 if b.get("nuit", false) else 1.0; pe["houle"] = R.houle; m_eau = mat("eau", pe); m_lave = mat("lave", {"bruit": br})
+	precalcul(); foret(); gemmes()
+	if b.has("laves"): cascades()   # avant le terrain : la lave eclaire la roche
+	terrain(); eau(); rochers(); tapis()
+	if not b.has("laves"): cascades()
+	arches(); iles(); merveilles(); montagnes()
+	orgues(); piliers(); glacons(); tunnels(); arcs()
 	return racine
 
 func precalcul() -> void:
@@ -50,7 +57,7 @@ func lumiere(x: float, s: float, y: float) -> float:
 		if l <= 0.0: break
 		d *= 1.22
 	var ao := clampf(1.0 - (maxf(hg(x + 7, s), y) + maxf(hg(x - 7, s), y) + maxf(hg(x, s + 7), y) + maxf(hg(x, s - 7), y) - 4.0 * y) / 70.0, 0.35, 1.0)
-	return (0.42 + 0.58 * l) * ao
+	return (0.42 + 0.58 * l) * ao * (1.0 - 0.72 * R.tunnel(s) * (1.0 - smoothstep(6.0, 14.0, y - R.eau_y(s))))
 
 func lignes() -> Array:
 	var out := []; var s := -72.0
@@ -96,8 +103,9 @@ func terrain() -> void:
 				var om: float = 1.0
 				for dd in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
 					om -= 0.13 * minf(arbres_places.get(Vector2i(int(floor(q.x / 4.0)), int(floor(s2 / 4.0))) + dd, 0.0), 1.0)
+				if not lueurs.is_empty(): var hl := halo(q); g.perso.append_array([hl.x, hl.y, hl.z, 0.0])
 				g.p(q, N[j * nc + i], Vector2.ZERO, Color(1.0 - sab * 0.85, sab, clampf(0.5 + R.na.get_noise_2d(q.x * 3.0, s2 * 3.0), 0, 1), lumiere(q.x, s2, q.y) * maxf(om, 0.5)))
-		var lit := Geo.new(); lit.v = g.v; lit.n = g.n; lit.u = g.u; lit.c = g.c; var bas := exts.size() + 1
+		var lit := Geo.new(); lit.perso = g.perso; lit.v = g.v; lit.n = g.n; lit.u = g.u; lit.c = g.c; var bas := exts.size() + 1
 		for j in j1 - j0:
 			for i in nc - 1:
 				var a := j * nc + i
@@ -107,7 +115,9 @@ func terrain() -> void:
 		# le fond profond est a part : le Quest ne le dessine pas quand l'eau le cache
 		var ut := {}; var net := Geo.new()
 		for q in lit.i:
-			if not ut.has(q): ut[q] = net.p(lit.v[q], lit.n[q], lit.u[q], lit.c[q])
+			if not ut.has(q):
+				ut[q] = net.p(lit.v[q], lit.n[q], lit.u[q], lit.c[q])
+				if not lit.perso.is_empty(): net.perso.append_array(lit.perso.slice(q * 4, q * 4 + 4))
 			net.i.append(ut[q])
 		var ml := MeshInstance3D.new(); ml.mesh = net.maillage(m_sol); ml.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ajoute(ml, "Lit%d" % idx); idx += 1
 
@@ -210,6 +220,7 @@ func foret() -> void:
 			for k in int(34 * b.densite):
 				var s := s0 + rng.randf() * 50.0; var t := 3.2 + pow(rng.randf(), 1.5) * 46.0
 				if R.na.get_noise_2d(s * 1.6 + 900.0, t * 1.6 * cote) < -0.22 and t > 6.0: continue
+				if not R.tunnels.is_empty() and t < 15.0 and R.tunnel(s) > 0.02: continue
 				var q := pt(s, cote, t)
 				if not pente_ok(q, 0.85): continue
 				var cle := Vector2i(int(floor(q.x / 4.0)), int(floor(s / 4.0)))
@@ -276,7 +287,7 @@ func tapis() -> void:
 			multi(f, Tf, Cf, "Fleurs%d_%d" % [ch, int(cote)], m_feuil, 0, 48, false)
 		s0 += 20.0; ch += 1
 
-func bande(pts: Array, lat: Vector3, w0: float, w1: float, nom: String, fondu := false) -> void:
+func bande(pts: Array, lat: Vector3, w0: float, w1: float, nom: String, fondu := false, matiere: Material = null) -> void:
 	var g := Geo.new(); var d := 0.0
 	for j in pts.size():
 		if j > 0: d += pts[j].distance_to(pts[j - 1])
@@ -290,7 +301,7 @@ func bande(pts: Array, lat: Vector3, w0: float, w1: float, nom: String, fondu :=
 		for i in 4:
 			var a := j * 5 + i
 			g.quad(a, a + 5, a + 6, a + 1)
-	var mi := MeshInstance3D.new(); mi.mesh = g.maillage(m_casc); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ajoute(mi, nom)
+	var mi := MeshInstance3D.new(); mi.mesh = g.maillage(matiere if matiere else m_casc); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ajoute(mi, nom)
 
 func embrun(p: Vector3, taille: float) -> void:
 	var m := Marker3D.new(); m.position = p; m.set_meta("taille", taille); ajoute(m, "Embrun"); m.add_to_group("embrun", true)
@@ -299,12 +310,15 @@ func cascades() -> void:
 	var sites := []
 	for g in R.gorges:
 		var s: float = g[0] + 18.0
-		while s < g[1] - 12.0: sites.append(s); s += 23.0
+		while s < g[1] - 12.0:
+			if R.tunnel(s) < 0.02: sites.append(s)
+			s += 23.0
 	var n := 0
-	for k in b.cascades:
+	for k in b.cascades + int(b.get("laves", 0)):
 		if sites.is_empty(): break
+		var feu: bool = k >= b.cascades
 		var s: float = sites.pop_at(rng.randi() % sites.size()); var cote := 1.0 if k % 2 == 0 else -1.0
-		var pts := []; var t := 27.0
+		var pts := []; var t := 27.0; coulees.append([s, cote])
 		var tg := R.tangente(s)
 		while t >= -1.2:
 			var q := pt(s, cote, t)
@@ -313,7 +327,8 @@ func cascades() -> void:
 			if pts.size() > 0: q.y = minf(q.y, pts[-1].y - 0.02)
 			pts.append(q); t -= 0.8
 		var l := rng.randf_range(3.4, 5.4)
-		bande(pts, tg, l * 0.75, l, "Cascade%d" % n); n += 1
+		if feu: for q in range(0, pts.size(), 3): eclairer(pts[q] + Vector3.UP * 1.5, Vector3(2.6, 0.75, 0.16), 9.0)
+		bande(pts, tg, l * (0.45 if feu else 0.75), l * (0.8 if feu else 1.0), ("Lave%d" if feu else "Cascade%d") % n, false, m_lave if feu else m_casc); n += 1
 		var bas := pt(s, cote, -1.0); bas.y = R.eau_y(s) + 0.3; embrun(bas, 2.6)
 	for c in R.chutes:
 		if c[2] < 6.0:
@@ -380,13 +395,13 @@ func iles() -> void:
 func merveilles() -> void:
 	# cristaux
 	var cm := Plantes.cristal(rng); var T := []; var C := []
-	var cc := [Color(0.45, 0.9, 1.0), Color(0.75, 0.5, 1.0), Color(1.0, 0.55, 0.85), Color(0.5, 1.0, 0.8)]
+	var cc: Array = b.get("cristaux_c", [Color(0.45, 0.9, 1.0), Color(0.75, 0.5, 1.0), Color(1.0, 0.55, 0.85), Color(0.5, 1.0, 0.8)]); var tc: Array = b.get("cristaux_taille", [0.8, 2.4])
 	for k in b.cristaux:
 		var q := pt(rng.randf() * R.longueur, -1.0 if rng.randf() < 0.5 else 1.0, rng.randf_range(0.6, 5.0))
 		if not pente_ok(q, 1.1): continue
-		var col: Color = cc[rng.randi() % 4]; col.a = 0.0
+		var col: Color = cc[rng.randi() % cc.size()]; col.a = 0.0
 		for a in 3:
-			T.append(Transform3D(base_rot(rng.randf_range(0.8, 2.4), 0.5), q + Vector3(rng.randfn() * 0.6, -0.15, rng.randfn() * 0.6))); C.append(col)
+			T.append(Transform3D(base_rot(lerpf(tc[0], tc[1], pow(rng.randf(), 1.0 if tc[1] < 3.0 else 1.8)), 0.5), q + Vector3(rng.randfn() * 0.6, -0.15, rng.randfn() * 0.6))); C.append(col)
 	paquets(cm, T, C, "Cristaux", 140)
 	T = []; C = []
 	var ch := Plantes.champignon()
@@ -425,9 +440,201 @@ func montagnes() -> void:
 		for k in n + 1:
 			var a := TAU * k / n; var d := Vector3(cos(a), 0, sin(a))
 			var h := ray * (0.085 + (0.20 - 0.045 * c) * pow(clampf(0.5 + 0.55 * br.get_noise_3d(d.x * 1.6 + c * 9, 0, d.z * 1.6), 0, 1), 1.7))
+			if b.get("mesas", false):
+				var u := 0.5 + 0.55 * br.get_noise_3d(d.x * 2.2 + c * 9, 0, d.z * 2.2)
+				h = ray * (0.075 + 0.075 * smoothstep(0.40, 0.45, u) + 0.055 * smoothstep(0.60, 0.64, u) + 0.006 * sin(a * 90.0))
 			g.p(d * ray + Vector3(0, -160, 0), -d, Vector2(float(k) / n, 0), Color.WHITE); g.p(d * ray + Vector3(0, h, 0), -d, Vector2(float(k) / n, h / (ray * 0.27)), Color.WHITE)
 		for k in n: g.quad(k * 2, k * 2 + 1, k * 2 + 3, k * 2 + 2)
 		var t := c / 2.0
 		var m := mat("lointain", {"bruit": load("res://assets/bruit.png"), "base": (b.brume as Color).lerp(b.montagnes[0], 0.35 + 0.3 * t), "crete": (b.montagnes[0] as Color).lerp(b.montagnes[1], 0.25 + 0.6 * t), "neige": b.montagnes[2], "neiges": 0.75 - 0.25 * t})
 		var mi := MeshInstance3D.new(); mi.mesh = g.maillage(m); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi); mi.owner = racine
+	if b.get("volcan", false): volcan(parent)
+
+## Volcan au bout de la vallee, avec son panache.
+func volcan(parent: Node3D) -> void:
+	var br := FastNoiseLite.new(); br.seed = b.graine + 4; br.frequency = 1.1; br.fractal_octaves = 4
+	var g := Geo.new(); var nr := 26; var nt := 96
+	for j in nr + 1:
+		var h := float(j) / nr
+		for k in nt + 1:
+			var a := TAU * (k % nt) / nt; var d := Vector3(cos(a), 0, sin(a)); var bb := br.get_noise_3d(d.x * 2.0, h * 1.4, d.z * 2.0)
+			var r := lerpf(610.0, 62.0, pow(h, 0.52)) * (1.0 + 0.16 * bb * (1.0 - h * 0.6))
+			g.p(Vector3(d.x * r, h * 455.0 * (1.0 + (0.035 * bb if j == nr else 0.0)) - 60.0, d.z * r), d, Vector2(float(k) / nt, h), Color(bb, 0, 0, 1))
+	for j in nr:
+		for k in nt: var a := j * (nt + 1) + k; g.quad(a, a + 1, a + nt + 2, a + nt + 1)
+	var m := mat("volcan", {"bruit": load("res://assets/bruit.png"), "base": (b.brume as Color).lerp(b.montagnes[0], 0.6), "crete": (b.montagnes[1] as Color).darkened(0.35)})
+	var mi := MeshInstance3D.new(); mi.name = "Volcan"; mi.mesh = g.maillage(m); mi.position = Vector3(-70, 0, -790); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(mi); mi.owner = racine
+	var q := QuadMesh.new(); q.size = Vector2(760, 620); var mp := mat("panache", {"bruit": load("res://assets/bruit.png")}); mp.render_priority = -2; q.material = mp
+	var pa := MeshInstance3D.new(); pa.name = "Panache"; pa.mesh = q; pa.position = Vector3(-70, 388.0 + 306.0, -800); pa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(pa); pa.owner = racine
+
+## Orgues de basalte : colonnes a six pans, serrees, qui montent en marches vers la falaise.
+func orgues() -> void:
+	if not b.has("orgues"): return
+	var g := Geo.new(); var o := g.p(Vector3(0, 1, 0), Vector3.UP, Vector2.ZERO, Color(0.05, 0, 0.6, 1.0))
+	for q in 6:
+		var a0 := TAU * q / 6; var a1 := TAU * (q + 1) / 6; var p0 := Vector3(cos(a0), 0, sin(a0)); var p1 := Vector3(cos(a1), 0, sin(a1)); var nn := (p0 + p1).normalized(); var cl := Color(0, 0, 0.35 + 0.3 * (q % 2), 1.0); var cb := Color(0, 0, 0.35, 0.35)
+		g.tri(o, g.p(p0 + Vector3.UP, Vector3.UP, Vector2.ZERO, Color(0.05, 0, 0.6, 1.0)), g.p(p1 + Vector3.UP, Vector3.UP, Vector2.ZERO, Color(0.05, 0, 0.6, 1.0)))
+		g.quad(g.p(p0, nn, Vector2.ZERO, cb), g.p(p1, nn, Vector2.ZERO, cb), g.p(p1 + Vector3.UP, nn, Vector2.ZERO, cl), g.p(p0 + Vector3.UP, nn, Vector2.ZERO, cl))
+	var mesh := g.maillage(); var br := FastNoiseLite.new(); br.seed = b.graine + 8; br.frequency = 0.028; var idx := 0; var s0 := 0.0
+	while s0 < R.longueur + 20.0:
+		var T := []; var C := []
+		for cote in [-1.0, 1.0]:
+			for i in 42:
+				var s := s0 + i * 1.19
+				if R.gorge(s) < 0.45: continue
+				var masque := br.get_noise_2d(s, cote * 300.0)
+				if masque < -0.04: continue
+				var libre := true
+				for q in coulees: if q[1] == cote and absf(q[0] - s) < 3.6: libre = false
+				if not libre: continue
+				for r in 6:
+					var t := -0.55 + r * 1.06; var q := pt(s + 0.6 * (r % 2), cote, t); var eau_ := R.eau_y(s)
+					var ht := (0.9 + r * (1.5 + 2.4 * masque) + 1.3 * br.get_noise_2d(s * 9.0 + 70.0, r * 40.0 + cote * 90.0) * (1.0 + r * 0.45) + rng.randf() * 0.35) * smoothstep(-0.04, 0.16, masque)
+					var haut := maxf(q.y, eau_) + ht; var bas := minf(q.y, eau_) - 1.0
+					if ht < 0.12: continue
+					T.append(Transform3D(Basis(Vector3.UP, 0.13).scaled(Vector3(0.70, haut - bas, 0.70)), Vector3(q.x, bas, q.z))); C.append(Color.WHITE)
+		# melange : le Quest n'en garde qu'une partie sans laisser de trou
+		multi(mesh, T, C, "Orgues%d" % idx, m_sol, 0, 170); idx += 1; s0 += 50.0
+
+## Cheminees de fee : colonnes de gres coiffees d'une pierre.
+func piliers() -> void:
+	if not b.has("piliers"): return
+	var formes_ := []
+	for f in 3:
+		var br := FastNoiseLite.new(); br.seed = b.graine + f * 5; br.frequency = 0.35; br.fractal_octaves = 3; var pr := []
+		for k in 23:
+			var h := k / 22.0; var r := lerpf(0.20, 0.095, smoothstep(0.0, 0.72, h)) * (1.0 + 0.16 * sin(h * 26.0 + f * 2.0))
+			if h > 0.80: r = [0.19, 0.165, 0.21][f] * sqrt(maxf(1.0 - pow((h - 0.895) / 0.108, 2.0), 0.0)) + 0.012
+			pr.append([r, h, Color(0.25 if h > 0.97 else 0.0, 0, 0.5, lerpf(0.55, 1.0, smoothstep(0.0, 0.25, h)) * (0.75 if h > 0.72 and h < 0.82 else 1.0))])
+		var g := Plantes.tour(pr, 16)
+		for k in g.v.size(): var q := g.v[k]; var e := 1.0 + 0.55 * br.get_noise_3d(q.x * 14.0, q.y * 9.0, q.z * 14.0); g.v[k] = Vector3(q.x * e, q.y, q.z * e)
+		g.normales()
+		if g.n[17 * 8].dot(Vector3(g.v[17 * 8].x, 0, g.v[17 * 8].z)) < 0.0:
+			for k in g.n.size(): g.n[k] = -g.n[k]
+			for k in range(0, g.i.size(), 3): var z := g.i[k]; g.i[k] = g.i[k + 1]; g.i[k + 1] = z
+		formes_.append(g.maillage())
+	var T := [[], [], []]; var C := [[], [], []]; var poses := 0; var essais := 0
+	while poses < int(b.piliers) and essais < 600:
+		essais += 1; var s := rng.randf_range(20.0, R.longueur - 20.0); var cote := -1.0 if rng.randf() < 0.5 else 1.0; var t := rng.randf_range(2.6, 15.0)
+		if R.gorge(s) > 0.25: continue
+		var q := pt(s, cote, t)
+		if not pente_ok(q, 0.8): continue
+		for a in 1 + rng.randi() % 3:
+			var p := pt(s + a * rng.randf_range(2.4, 4.2), cote, t + a * rng.randf_range(-0.8, 2.4)); var h := rng.randf_range(8.0, 19.0) * (1.0 if a == 0 else 0.7); var f := rng.randi() % 3
+			T[f].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(h * 0.85, h, h * 0.85)), p - Vector3(0, 0.5, 0))); C[f].append(Color.WHITE)
+		poses += 1
+	for f in 3: multi(formes_[f], T[f], C[f], "Piliers%d" % f, m_sol)
+
+## Plaques de glace a la derive, pres des bords.
+func glacons() -> void:
+	if not b.has("glacons"): return
+	var ms := []
+	for f in 3:
+		var g := Geo.new(); var n := 9; var o := g.p(Vector3(0, 0.13, 0), Vector3.UP, Vector2.ZERO, Color(1.0, 0, 0.9, 1.0)); var h := []; var r2 := RandomNumberGenerator.new(); r2.seed = f + 3
+		for k in n: h.append(r2.randf_range(0.68, 1.12))
+		for k in n:
+			var a0 := TAU * k / n; var a1 := TAU * (k + 1) / n; var p0: Vector3 = Vector3(cos(a0), 0, sin(a0)) * float(h[k]); var p1: Vector3 = Vector3(cos(a1), 0, sin(a1)) * float(h[(k + 1) % n]); var y := Vector3(0, 0.12, 0); var nn := (p0 + p1).normalized(); var cl := Color(0.0, 0, 0.8, 1.0)
+			g.tri(o, g.p(p0 * 0.94 + y, Vector3.UP, Vector2.ZERO, Color(1.0, 0, 0.8, 1.0)), g.p(p1 * 0.94 + y, Vector3.UP, Vector2.ZERO, Color(1.0, 0, 0.8, 1.0)))
+			g.quad(g.p(p0 - y * 1.6, nn, Vector2.ZERO, cl), g.p(p1 - y * 1.6, nn, Vector2.ZERO, cl), g.p(p1 * 0.94 + y, nn, Vector2.ZERO, cl), g.p(p0 * 0.94 + y, nn, Vector2.ZERO, cl))
+		ms.append(g.maillage())
+	var par := {}; var essais := 0; var poses := 0
+	while poses < int(b.glacons) and essais < 4000:
+		essais += 1; var s := rng.randf_range(4.0, R.longueur - 6.0)
+		if R.remous(s) > 0.05 or absf(R.eau_y(s + 6.0) - R.eau_y(s - 6.0)) > 0.4: continue
+		var u := rng.randf_range(0.50, 0.95) * (-1.0 if rng.randf() < 0.5 else 1.0); var k := sqrt(1.0 + pow(R.dcx(s), 2.0)); var e := pow(rng.randf(), 1.6) * 1.25 + 0.35
+		var q := Vector3(R.cx(s) + u * R.demi_largeur(s) * k, R.eau_y(s) + 0.02, -s); var c := int(s / 60.0) * 3 + poses % 3
+		if not par.has(c): par[c] = [[], []]
+		par[c][0].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(e, rng.randf_range(0.8, 1.6), e * rng.randf_range(0.7, 1.1))), q)); par[c][1].append(Color.WHITE); poses += 1
+	for c in par: multi(ms[c % 3], par[c][0], par[c][1], "Glacons%d" % c, m_sol, 0, 110, false)
+
+## Tunnels : une voute au-dessus de l'eau, un toit de roche et deux bouches dechiquetees.
+func tunnels() -> void:
+	if R.tunnels.is_empty(): return
+	var vo: Array = b.voute; var mv := mat("voute", {"bruit": load("res://assets/bruit.png"), "sombre": vo[0], "clair": vo[1], "veine": vo[2], "force": vo[3]})
+	var br := FastNoiseLite.new(); br.seed = b.graine + 6; br.frequency = 0.11; br.fractal_octaves = 4; var idx := 0
+	for tn in R.tunnels:
+		var a: float = tn[0]; var z: float = tn[1]; var H: float = tn[2]; var nq := 46; var ns := int((z - a) / 1.1)
+		var g := Geo.new(); var toit := Geo.new()
+		var anneau := func(sj: float, q: int, ep: float) -> Vector3:
+			var an := lerpf(-0.16, PI + 0.16, float(q) / nq); var w := R.demi_largeur(sj) + 1.9; var c := Vector3(R.cx(sj), R.eau_y(sj), -sj); var lat := R.tangente(sj).cross(Vector3.UP).normalized()
+			var d := lat * cos(an) + Vector3.UP * sin(an); var p := c + lat * cos(an) * w + Vector3.UP * sin(an) * H; var bb := br.get_noise_3dv(p * (1.0 if ep < 0.5 else 0.6))
+			return p + d * (bb * 2.4 if ep < 0.5 else ep * (0.80 + 0.35 * absf(cos(an))) + bb * 2.6)
+		# les bouches ne sont pas droites : elles avancent et reculent selon l'angle
+		var bouche := func(q: int, sens: float) -> float: return br.get_noise_2d(q * 1.1 + sens * 50.0, sens * 90.0) * 6.0
+		for j in ns + 1:
+			var f := float(j) / ns
+			for q in nq + 1:
+				var sj: float = lerpf(a + bouche.call(q, 1.0), z + bouche.call(q, 2.0), f); var p: Vector3 = anneau.call(sj, q, 0.0); var an := lerpf(-0.16, PI + 0.16, float(q) / nq); var prof := minf(sj - a, z - sj)
+				g.p(p, Vector3.UP, Vector2(q * 0.95, sj), Color(1.0 - smoothstep(-3.0, 20.0, prof), clampf(1.0 - sin(an) * 0.85, 0, 1), 0.5, 1.0))
+				var t: Vector3 = anneau.call(sj, q, 7.5); toit.p(t, Vector3.UP, Vector2.ZERO, Color(0.9, 0, 0.5, 0.9))
+		for j in ns:
+			for q in nq: var i := j * (nq + 1) + q; g.quad(i, i + 1, i + nq + 2, i + nq + 1); toit.quad(i, i + 1, i + nq + 2, i + nq + 1)
+		g.normales()
+		for k in g.n.size(): # relief : la face tournee vers la bouche la plus proche est plus claire
+			var sk := -g.v[k].z; var vers := R.tangente(sk) * (1.0 if sk > (a + z) * 0.5 else -1.0); g.c[k].b = clampf(0.5 + 0.9 * absf(g.n[k].dot(vers)) * signf(g.n[k].dot(vers)) + 0.18 * g.n[k].y, 0.0, 1.0)
+		toit.normales()
+		if toit.n[(ns / 2) * (nq + 1) + nq / 2].y < 0.0:
+			for k in toit.n.size(): toit.n[k] = -toit.n[k]
+			for k in range(0, toit.i.size(), 3): var u := toit.i[k]; toit.i[k] = toit.i[k + 1]; toit.i[k + 1] = u
+		for k in toit.v.size(): toit.c[k] = Color(smoothstep(0.35, 0.8, toit.n[k].y), 0, 0.5, clampf(lumiere(toit.v[k].x, -toit.v[k].z, toit.v[k].y + 9.0) + 0.1, 0.4, 1.0))
+		# bouches : le bourrelet de roche entre la voute et le toit
+		for sens in [1.0, 2.0]:
+			var gb := Geo.new(); var nr := 6; var s0: float = a if sens < 1.5 else z; var dehors := -1.0 if sens < 1.5 else 1.0
+			for r in nr + 1:
+				var f := float(r) / nr
+				for q in nq + 1:
+					var sj: float = s0 + bouche.call(q, sens); var p0: Vector3 = anneau.call(sj, q, 0.0); var p1: Vector3 = anneau.call(sj, q, 7.5); var p := p0.lerp(p1, f)
+					p += R.tangente(sj) * dehors * (sin(f * PI) * 1.7 + br.get_noise_3dv(p * 2.2) * 1.8 * sin(f * PI)); gb.p(p, Vector3.UP, Vector2.ZERO, Color(0, 0, 0.5, lerpf(0.45, 1.0, f)))
+			for r in nr:
+				for q in nq: var i := r * (nq + 1) + q; gb.quad(i, i + 1, i + nq + 2, i + nq + 1)
+			gb.normales()
+			if gb.n[3 * (nq + 1) + nq / 2].dot(R.tangente(s0)) * dehors < 0.0:
+				for k in gb.n.size(): gb.n[k] = -gb.n[k]
+				for k in range(0, gb.i.size(), 3): var u := gb.i[k]; gb.i[k] = gb.i[k + 1]; gb.i[k + 1] = u
+			var mb := MeshInstance3D.new(); mb.mesh = gb.maillage(m_sol); ajoute(mb, "Bouche%d_%d" % [idx, int(sens)])
+		var mi := MeshInstance3D.new(); mi.mesh = g.maillage(mv); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ajoute(mi, "Voute%d" % idx)
+		var mt := MeshInstance3D.new(); mt.mesh = toit.maillage(m_sol); mt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; ajoute(mt, "Toit%d" % idx); idx += 1
+
+## Halo de couleur pose sur la roche autour d'une source de lumiere (aussi visible sur Quest, sans lampe).
+func eclairer(p: Vector3, c: Vector3, r: float) -> void:
+	for k in range(int(floor((-p.z - r) / 12.0)), int(floor((-p.z + r) / 12.0)) + 1):
+		if not lueurs.has(k): lueurs[k] = []
+		lueurs[k].append([p, c, r])
+
+func halo(q: Vector3) -> Vector3:
+	var h := Vector3.ZERO
+	for e in lueurs.get(int(floor(-q.z / 12.0)), []):
+		var d: float = q.distance_to(e[0]) / float(e[2])
+		if d < 1.0: h += (e[1] as Vector3) * (1.0 - d) * (1.0 - d)
+	return h.limit_length(3.5)
+
+## Grands cristaux au bord de l'eau, qui colorent la roche autour d'eux. b.gemmes = [ecart moyen, taille min, taille max, force du halo]
+func gemmes() -> void:
+	if b.has("laves"): lueurs[-1000] = []   # les coulees de lave eclairent aussi
+	if not b.has("gemmes"): return
+	var gm: Array = b.gemmes; var r2 := RandomNumberGenerator.new(); r2.seed = b.graine + 31; var cm := Plantes.cristal(r2); var T := []; var C := []; var cc: Array = b.get("cristaux_c", [Color(0.20, 0.85, 1.0), Color(0.68, 0.36, 1.0), Color(1.0, 0.36, 0.78), Color(0.30, 1.0, 0.72)])
+	var s := 10.0; var k := 0
+	while s < R.longueur - 4.0:
+		var cote := -1.0 if k % 2 == 0 else 1.0; var libre := true
+		for c in R.chutes: if s > c[0] - 3.0 and s < c[0] + c[2] + 2.0: libre = false
+		if libre:
+			var col: Color = cc[r2.randi() % cc.size()]; var cl := col.srgb_to_linear(); col.a = 0.0; var n := 2 + r2.randi() % 3; var t0 := r2.randf_range(0.5, 2.2)
+			for a in n:
+				var e := lerpf(gm[1], gm[2], pow(r2.randf(), 1.3)) * (1.0 if a == 0 else 0.62); var q := pt(s + r2.randfn() * 1.3 * (1 if a else 0), cote, t0 + r2.randfn() * 0.8 * (1 if a else 0)); var lat := R.tangente(s).cross(Vector3.UP).normalized() * cote
+				var bs := Basis(R.tangente(s), r2.randf_range(-0.10, 0.42) * -cote) * Basis(Vector3.UP, r2.randf() * TAU)
+				T.append(Transform3D(bs.scaled_local(Vector3(e, e, e)), q - Vector3(0, e * 0.10, 0) + lat * 0.2)); C.append(col)
+				if a == 0: eclairer(q + Vector3.UP * e * 0.45 - lat * 0.6, Vector3(cl.r, cl.g, cl.b) * float(gm[3]), 4.5 + e * 1.15)
+		s += float(gm[0]) * r2.randf_range(0.7, 1.3); k += 1
+	paquets(cm, T, C, "Gemmes", 220)
+
+## Arcs-en-ciel au pied des chutes. b.arcs = [[s, rayon], ...]
+func arcs() -> void:
+	var n := 0
+	for e in b.get("arcs", []):
+		var s: float = e[0]; var r: float = e[1]; var g := Geo.new(); var lat := R.tangente(s).cross(Vector3.UP).normalized()
+		for k in 49:
+			var an := lerpf(-0.05, PI + 0.05, k / 48.0); var d := lat * cos(an) + Vector3.UP * sin(an)
+			for q in 2: g.p(d * r * (0.86 + 0.14 * q), Vector3.BACK, Vector2(k / 48.0, q), Color.WHITE)
+			if k > 0: var i := k * 2; g.quad(i - 2, i - 1, i + 1, i)
+		var m := mat("arc"); m.render_priority = 3; var mi := MeshInstance3D.new(); mi.mesh = g.maillage(m); mi.position = Vector3(R.cx(s), R.eau_y(s) + 0.6, -s); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ajoute(mi, "Arc%d" % n); n += 1

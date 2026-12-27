@@ -84,13 +84,13 @@ func plonger(oui: bool) -> void:
 ## Casque autonome (Quest) : memes paysages, feuillage dose selon le casque et la fluidite mesuree.
 ## niveau 2 = Quest 3, 1 = Quest 2, 0 = secours (applique tout seul si l'image ne suit pas).
 static var niveau := 1
-const PORTEES := {"Herbe": [16.0, 24.0, 34.0], "Fleurs": [18.0, 26.0, 36.0], "Rochers": [55.0, 80.0, 110.0], "Cristaux": [70.0, 90.0, 130.0], "Champignons": [70.0, 90.0, 120.0], "Lanternes": [90.0, 120.0, 160.0], "Lianes": [60.0, 80.0, 110.0]}
+const PORTEES := {"Herbe": [16.0, 24.0, 34.0], "Fleurs": [18.0, 26.0, 36.0], "Rochers": [55.0, 80.0, 110.0], "Cristaux": [70.0, 90.0, 130.0], "Champignons": [70.0, 90.0, 120.0], "Lanternes": [90.0, 120.0, 160.0], "Lianes": [60.0, 80.0, 110.0], "Orgues": [70.0, 100.0, 140.0], "Glacons": [50.0, 70.0, 100.0], "Gemmes": [110.0, 150.0, 200.0]}
 const PRES := [26.0, 42.0, 60.0]
 func alleger(decor: Node) -> void:
 	for n in decor.get_children():
 		if not n is GeometryInstance3D: continue
 		var nom := String(n.name); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if nom.begins_with("Lit") and cle != "canyoning": n.visible = false   # fond cache par l'eau profonde
+		if nom.begins_with("Lit") and Biomes.genre(cle) != "canyoning": n.visible = false   # fond cache par l'eau profonde
 		for k in PORTEES: if nom.begins_with(k): n.visibility_range_end = PORTEES[k][niveau]
 		if n is MultiMeshInstance3D:
 			var mm: MultiMesh = n.multimesh; var part := 1.0
@@ -115,20 +115,25 @@ func materiaux_quest(decor: Node) -> void:
 			vus[m] = true; var fam: String = m.shader.resource_path.get_file().get_basename().trim_suffix("_q"); var ch := "res://shaders/%s_q.gdshader" % fam
 			if not ResourceLoader.exists(ch): continue
 			m.shader = load(ch); m.set_shader_parameter("q_dir", sol)
-			if fam == "eau" and cle == "canyoning": m.set_shader_parameter("plein", 0.62)
+			if fam == "eau" and Biomes.genre(cle) == "canyoning": m.set_shader_parameter("plein", 0.62)
 			if not _quest.has(fam): _quest[fam] = []
 			_quest[fam].append(m)
 	for fam in _quest: regler_quest(fam, REGLAGES_QUEST.get(cle, {}).get(fam, [1.0, 1.0, 0.0, 1.0]))
 
-## Part de lumiere ambiante, de soleil, de voile du ciel et de reflet, ajustees pour retrouver l'image du PC.
+## Part de lumiere ambiante, de soleil, de voile du ciel et de reflet, puis teinte (rouge, vert, bleu), ajustees pour retrouver l'image du PC.
 const REGLAGES_QUEST := {
 	"kayak": {"sol": [1.75, 0.80, 0.045, 1.0], "feuillage": [1.45, 1.0, 0.15, 1.0], "eau": [0.89, 1.0, 0.13, 1.27]},
-	"canoe": {"sol": [2.70, 1.0, 0.0, 1.0], "feuillage": [3.0, 2.2, 0.05, 1.0], "eau": [1.35, 1.0, 0.0, 1.0]},
+	"canoe": {"sol": [2.70, 1.0, 0.0, 1.0, 0.92, 1.49, 1.0], "feuillage": [3.0, 2.2, 0.05, 1.0, 1.12, 1.49, 1.12], "eau": [1.35, 1.0, 0.0, 1.0, 1.22, 2.70, 1.22]},
 	"rafting": {"sol": [1.82, 0.80, 0.0, 1.0], "feuillage": [2.0, 1.0, 0.0, 1.0], "eau": [1.0, 1.0, 0.05, 1.35]},
+	"kayak_x": {"sol": [1.82, 1.35, 0.0, 1.0, 1.26, 1.0, 1.0], "feuillage": [1.35, 0.74, 0.15, 1.0], "eau": [2.46, 0.55, 0.0, 1.0]},
+	"canoe_x": {"sol": [2.46, 1.0, 0.05, 1.0, 1.0, 1.25, 0.82], "feuillage": [3.0, 1.07, 0.0, 1.0, 1.22, 1.22, 0.82], "eau": [2.46, 1.0, 0.0, 1.98, 1.12, 1.0, 0.67]},
+	"rafting_x": {"sol": [2.15, 0.72, 0.0, 1.0, 1.12, 1.06, 1.0], "feuillage": [1.0, 2.0, 0.05, 1.0, 0.82, 1.0, 1.0], "eau": [1.24, 1.26, 0.0, 1.82]},
+	"canyoning_x": {"sol": [1.43, 1.16, 0.147, 1.0, 1.22, 1.09, 0.92], "feuillage": [2.46, 1.35, 0.05, 1.0, 1.0, 1.22, 1.0], "eau": [1.25, 1.0, 0.0, 0.74, 1.0, 1.49, 1.0]},
 	"canyoning": {"sol": [1.60, 0.82, 0.04, 1.0], "feuillage": [1.97, 1.0, 0.08, 1.0], "eau": [1.31, 1.0, 0.0, 1.35]},
 }
 func regler_quest(fam: String, r: Array) -> void:
 	var cs: Color = (b.soleil_c as Color).srgb_to_linear() * float(b.soleil_e) * float(r[1]); var ca: Color = (b.ambiante as Color).srgb_to_linear() * float(b.ambiante_e)
+	if r.size() > 4: var te := Color(r[4], r[5], r[6]); cs *= te; ca *= te
 	for m in _quest.get(fam, []):
 		m.set_shader_parameter("q_soleil", Vector3(cs.r, cs.g, cs.b)); m.set_shader_parameter("q_amb", Vector3(ca.r, ca.g, ca.b) * float(r[0]))
 		m.set_shader_parameter("q_voile", Vector3(ca.r, ca.g, ca.b) * float(r[2])); m.set_shader_parameter("q_reflet", float(r[3]))

@@ -76,6 +76,56 @@ function musique(nom, o) {
   const n = dur * sr | 0; const rep = x => { const y = x.slice(0, n); for (let i = n; i < x.length; i++) y[i - n] += x[i]; return y; };
   wav('musique_' + nom, [rep(L), rep(Rr)], sr, 0.72);
 }
+// ---- instruments du mode Extreme : cordes piquees, cuivres, choeur, gros tambours
+const blep = (p, d) => p < d ? (p /= d, p + p - p * p - 1) : p > 1 - d ? (p = (p - 1) / d, p * p + p + p + 1) : 0;
+Object.assign(Scene.prototype, {
+  scie(t, d, m, a, pan, o) { const sr = this.sr, nv = o.voix || 1, f = hz(m), ph1 = [], df = []; for (let v = 0; v < nv; v++) { ph1.push(rnd()); df.push(f * (1 + (nv > 1 ? (v / (nv - 1) * 2 - 1) * o.detune : 0)) / sr); }
+    let z1 = 0, z2 = 0; const q = o.q || 0.9; this.add(t, d, pan, x => { const e = o.env(x, d), g = 2 * Math.sin(Math.PI * Math.min(o.fc0 + (o.fc1 - o.fc0) * e, 4600) / sr); let s = 0; for (let v = 0; v < nv; v++) { let p = ph1[v] + df[v]; if (p >= 1) p -= 1; ph1[v] = p; s += 2 * p - 1 - blep(p, df[v]); } s /= nv; const h = s - z2 - q * z1; z1 += g * h; z2 += g * z1; return a * e * z2; }); },
+  pique(t, m, a, pan = 0) { this.scie(t, 0.34, m, a, pan, { voix: 2, detune: 0.004, fc0: 350, fc1: Math.min(4400, 700 + hz(m) * 7), env: (x, d) => Math.min(1, x / 0.007) * Math.exp(-x * 10) * Math.min(1, (d - x) / 0.04) }); },
+  cuivre(t, d, m, a, pan = 0) { this.scie(t, d + 0.22, m, a, pan, { voix: 3, detune: 0.0034, fc0: 180, fc1: Math.min(3400, 500 + hz(m) * 4.6), q: 0.8, env: (x, dd) => Math.min(1, x / 0.075) * (0.78 + 0.22 * Math.exp(-x * 3)) * Math.min(1, (dd - x) / 0.22) }); },
+  pulse(t, d, m, a) { this.scie(t, d, m, a, 0, { voix: 2, detune: 0.003, fc0: 70, fc1: 620, q: 0.8, env: (x, dd) => Math.min(1, x / 0.006) * Math.exp(-x * 4.5) * Math.min(1, (dd - x) / 0.02) }); const w = 2 * Math.PI * hz(m); this.add(t, d, 0, x => a * 0.8 * Math.min(1, x / 0.008) * Math.exp(-x * 4) * Math.min(1, (d - x) / 0.02) * Math.sin(w * x)); },
+  choeur(t, d, ms, a) { const sr = this.sr, F = [[710, 120, 1], [1130, 140, 0.55], [2650, 220, 0.22]]; ms.forEach((m, k) => { const pan = (k / Math.max(1, ms.length - 1) - 0.5) * 1.3, f = hz(m), nv = 3, p = [], z = [0, 0, 0, 0, 0, 0], G = F.map(q => [2 * Math.sin(Math.PI * q[0] / sr), q[1] / q[0], q[2]]), lf = [rnd() * 6, rnd() * 6, rnd() * 6]; for (let v = 0; v < nv; v++) p.push(rnd());
+    this.add(t, d, pan, x => { const e = Math.min(1, x / 0.55) * Math.min(1, (d - x) / 0.9); let s = 0; for (let v = 0; v < nv; v++) { const df = f * (1 + (v - 1) * 0.004 + 0.0045 * Math.sin(2 * Math.PI * (4.6 + v * 0.35) * x + lf[v])) / sr; let q = p[v] + df; if (q >= 1) q -= 1; p[v] = q; s += 2 * q - 1 - blep(q, df); } let y = 0; for (let j = 0; j < 3; j++) { const [g, da, ga] = G[j], h = s - z[j * 2 + 1] - da * z[j * 2]; z[j * 2] += g * h; z[j * 2 + 1] += g * z[j * 2]; y += z[j * 2] * da * ga; } return a * e * y; }); }); },
+  taiko(t, a, f = 58, pan = 0) { let p = 0, p2 = 0, z = 0; const sr = this.sr; this.add(t, 0.95, pan, (x, k) => { p += 2 * Math.PI * f * (1 + 1.3 * Math.exp(-x * 34)) / sr; p2 += 2 * Math.PI * f * 2.35 * (1 + 0.5 * Math.exp(-x * 40)) / sr; z += ((rnd() * 2 - 1) - z) * 0.16; return a * Math.min(1, (1 - k) * 5) * (Math.exp(-x * 5.2) * Math.sin(p) + 0.42 * Math.exp(-x * 13) * Math.sin(p2) + 1.5 * Math.exp(-x * 60) * z); }); },
+  claque(t, a, pan = 0) { let z = 0, z1 = 0, z2 = 0; const g = 2 * Math.sin(Math.PI * 1700 / this.sr); this.add(t, 0.32, pan, x => { const b = rnd() * 2 - 1, h = b - z2 - 0.8 * z1; z1 += g * h; z2 += g * z1; const e = Math.exp(-x * 19) + 0.6 * Math.exp(-Math.abs(x - 0.012) * 260) + 0.5 * Math.exp(-Math.abs(x - 0.024) * 260); return a * e * z1; }); },
+  cymbale(t, a, d = 2.6) { for (const pan of [-0.6, 0.6]) { let z = 0, z3 = 0; this.add(t, d, pan, (x, k) => { const b = rnd() * 2 - 1, y = b - z; z = b; const y2 = y - z3; z3 = y; return a * 0.4 * y2 * Math.min(1, x / 0.004) * Math.exp(-x * 2.1) * Math.min(1, (1 - k) * 4); }); } },
+  montee(t, d, a) { for (const pan of [-0.5, 0.5]) { let z1 = 0, z2 = 0; const sr = this.sr; this.add(t, d, pan, (x, k) => { const g = 2 * Math.sin(Math.PI * (300 * Math.pow(14, k)) / sr), h = (rnd() * 2 - 1) - z2 - 0.5 * z1; z1 += g * h; z2 += g * z1; return a * k * k * Math.min(1, (1 - k) * 60) * z1; }); } },
+});
+function epopee(nom, o) {
+  seed = o.graine; const sr = 32000, bat = 60 / o.bpm, mes = bat * 4, N = 8 * 6, dur = mes * N, queue = 6, S = new Scene(dur + queue, sr), dc = mes / 16;
+  // SOLO=choeur (essai) : n'entendre qu'un instrument, pour regler le melange
+  if (process.env.SOLO) for (const k of ['pique', 'cuivre', 'pulse', 'choeur', 'taiko', 'claque', 'cymbale', 'montee', 'grelot', 'harpe', 'celesta', 'marimba', 'flute']) if (!process.env.SOLO.split(',').includes(k)) S[k] = () => {};
+  for (let b = 0; b < N; b++) {
+    const tour = b >> 3, i = b & 7, acc = o.accords[i], t0 = b * mes, fond = o.ton + acc[0], tri = acc.slice(1).map(x => fond + x), plein = tour == 2 || tour >= 4, calme = tour == 3, fin = i == 7;
+    // basse qui pousse en croches
+    for (let k = 0; k < 8; k++) if (!calme || k == 0 || k == 3) S.pulse(t0 + k * bat / 2, calme ? bat * 1.4 : bat * 0.46, fond - 24 + (fond - 24 < 31 ? 12 : 0), 0.20 * (k % 2 ? 0.72 : 1) * (tour == 0 ? 0.85 : 1));
+    // ostinato
+    const et = [fond, ...tri.slice(1), fond + 12, ...tri.slice(1).map(x => x + 12)];
+    for (let k = 0; k < 16; k++) { const q = o.ostinato[k]; if (q === null) continue; const m = et[Math.min(q, et.length - 1)], ac = o.accent[k], v = (0.70 + 0.45 * ac) * R(0.9, 1.08);
+      if (!calme) { S.pique(t0 + k * dc + R(0, 0.004), m + (o.octave || 0), 0.33 * v, -0.35); if (plein) S.pique(t0 + k * dc + R(0, 0.004), m + (o.octave || 0) + 12, 0.135 * v, 0.45); }
+      if (o.perle && (calme || k % 2 == 0)) S[o.perle](t0 + k * dc, m + 12 + (o.octave || 0), (calme ? 0.085 : 0.055) * (o.eclat || 1.4) * v, Math.sin(k * 1.7) * 0.6); }
+    // choeur
+    if (tour >= 1) S.choeur(t0, mes + 0.7, [tri[0], tri[1], tri[2], tri[0] + 12].map(x => x + (o.choeur || 0)), (calme ? 0.150 : 0.100));
+    // cuivres graves
+    if (plein || (tour == 1 && i > 3)) { S.cuivre(t0, mes * 0.92, fond - 12, 0.16, -0.25); S.cuivre(t0, mes * 0.92, fond - 5, 0.12, 0.25); }
+    // melodie
+    if (tour >= 2) { let t = t0; for (const [d, n] of o.melodie[i]) { if (n !== null) { const m = o.ton + 12 + n; if (calme) S[o.solo](t, ...(o.solo == 'flute' ? [d * bat * 0.95, m + 12, 0.125] : [m + 12, 0.17, 0.1])); else { S.cuivre(t, d * bat * 0.94, m, 0.30, 0.12); if (tour == 5) S.cuivre(t, d * bat * 0.94, m + 12, 0.13, -0.3); if (o.voix2) S.flute(t, d * bat * 0.95, m + 12, 0.115, 0.3); } } t += d * bat; } }
+    // percussions
+    const G = calme ? [1, 0, 0, 0, 0, 0, 0, 0, 0.55, 0, 0, 0, 0, 0, 0, 0] : o.gros, P2 = calme ? [] : o.petit;
+    for (let k = 0; k < 16; k++) { if (G[k]) S.taiko(t0 + k * dc + R(0, 0.005), 0.34 * G[k] * (tour == 0 ? 0.75 : 1), o.peau || 58, (k % 3 - 1) * 0.15); if (P2[k] && tour > 0) S.taiko(t0 + k * dc + R(0, 0.005), 0.15 * P2[k], (o.peau || 58) * 1.75, k % 4 < 2 ? 0.5 : -0.5); }
+    if (tour > 0 && !calme) for (const k of [4, 12]) S.claque(t0 + k * dc, 0.54 * (plein ? 1 : 0.7), 0.1);
+    if (!calme) for (let k = 0; k < 8; k++) S.grelot(t0 + k * bat / 2 + R(0, 0.005), 0.12 * (k % 2 ? 1 : 0.55), 0.4);
+    if (fin && !calme) for (let k = 0; k < 8; k++) S.taiko(t0 + mes * 0.5 + k * dc, 0.12 + 0.028 * k, 84 - k * 3, k % 2 ? 0.5 : -0.5);
+    if (i == 6 && (tour == 1 || tour == 3)) S.montee(t0, mes * 2, 0.22);
+    if (i == 0 && tour != 3) S.cymbale(t0, tour == 0 ? 0.18 : 0.28);
+  }
+  let [L, Rr] = reverb(S.L, S.R, sr, o.rev || 0.34, 0.84, 0.4); const n = dur * sr | 0, rep = x => { const y = x.slice(0, n); for (let i = n; i < x.length; i++) y[i - n] += x[i]; return ph(y, 28, sr); }; L = rep(L); Rr = rep(Rr);
+  if (process.env.SOLO) { const r = q => { let s = 0; for (let i = q * mes * 8 * sr | 0; i < (q + 1) * mes * 8 * sr - 1; i++) s += L[i] * L[i] + Rr[i] * Rr[i]; return (10 * Math.log10(s / (2 * mes * 8 * sr) + 1e-9)).toFixed(1); }; console.log(nom, process.env.SOLO.padEnd(8), [0, 1, 2, 3, 4, 5].map(r).join('  ')); return; }
+  // niveau : on vise un volume moyen stable, les cretes sont arrondies
+  let e = 0; for (let i = 0; i < n; i++) e += L[i] * L[i] + Rr[i] * Rr[i]; const g = 0.25 / Math.sqrt(e / (2 * n)); for (let i = 0; i < n; i++) { L[i] = Math.tanh(L[i] * g); Rr[i] = Math.tanh(Rr[i] * g); }
+  wav('musique_' + nom, [L, Rr], sr, 0.80);
+}
+const min = [0, 3, 7], maj = [0, 4, 7], ac = (d, q) => [d, ...q];
 const P = [0, 2, 4, 7, 9];
 const faire = {
   musique_kayak: () => musique('kayak', { graine: 5, bpm: 70, temps: 4, ton: 62, gamme: P, nappe: 1, instr: 'harpe', voix: 'flute', tours: 3, scintille: true,
@@ -90,6 +140,26 @@ const faire = {
   musique_canyoning: () => musique('canyoning', { graine: 21, bpm: 82, temps: 4, ton: 64, gamme: [0, 2, 4, 7, 11], nappe: 1, instr: 'marimba', voix: 'flute', tours: 3, scintille: true, rev: 0.5,
     accords: [[0, 0, 4, 7, 11], [2, 0, 4, 7, 14], [-3, 0, 3, 7, 10], [-5, 0, 4, 7, 14], [0, 0, 4, 7, 14], [4, 0, 3, 7, 10], [5, 0, 4, 7, 11], [7, 0, 5, 7, 14]],
     arp: [0, 3, 2, 4, 5, 3, 4, 2, 0, 3, 5, 4, 6, 4, 3, 2], melodie: [0, 1, 0, 2, 1, 0, 2, 0], motif: [[1, 7], [1, 11], [2, 12]], motif2: [[0.5, 14], [0.5, 12], [1, 11], [2, 7]] }),
+  musique_kayak_x: () => epopee('kayak_x', { graine: 51, bpm: 126, ton: 50, peau: 55, octave: 12, choeur: 12, solo: 'harpe',
+    accords: [ac(0, min), ac(0, min), ac(-4, maj), ac(-2, maj), ac(0, min), ac(3, maj), ac(5, min), ac(-5, maj)],
+    ostinato: [0, 0, 2, 0, 3, 0, 2, 0, 0, 0, 2, 0, 4, 3, 2, 1], accent: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 0.5, 0],
+    gros: [1, 0, 0, 0.55, 0, 0, 0.9, 0, 0.7, 0, 0, 0.5, 1, 0, 0.5, 0], petit: [0, 0, 0.5, 0, 0.7, 0, 0, 0.5, 0, 0.5, 0.6, 0, 0, 0.7, 0, 0.6],
+    melodie: [[[2, 0], [1.5, 7], [0.5, 5]], [[1, 3], [1, 2], [2, 0]], [[2, 8], [1, 7], [1, 3]], [[3, 5], [1, 2]], [[2, 12], [1, 7], [1, 10]], [[3, 7], [1, 3]], [[1, 5], [1, 8], [2, 12]], [[2, 11], [1, 14], [1, 11]]] }),
+  musique_canoe_x: () => epopee('canoe_x', { graine: 52, bpm: 112, ton: 52, peau: 52, octave: 12, choeur: 12, rev: 0.5, perle: 'celesta', solo: 'celesta',
+    accords: [ac(0, min), ac(-4, maj), ac(3, maj), ac(-2, maj), ac(0, min), ac(-4, maj), ac(5, min), ac(-5, maj)],
+    ostinato: [0, 2, 3, 2, 4, 2, 3, 2, 0, 2, 3, 2, 5, 4, 3, 2], accent: [1, 0, 0.4, 0, 0.7, 0, 0.4, 0, 1, 0, 0.4, 0, 0.9, 0.3, 0.5, 0],
+    gros: [1, 0, 0, 0, 0, 0, 0.55, 0, 0.35, 0, 0.75, 0, 0, 0, 0, 0.45], petit: [0, 0, 0, 0.5, 0.6, 0, 0, 0, 0, 0.45, 0, 0, 0.6, 0, 0.5, 0],
+    melodie: [[[3, 7], [1, 10]], [[2, 8], [1, 7], [1, 3]], [[3, 10], [1, 7]], [[2, 5], [1, 2], [1, 5]], [[2, 7], [1, 12], [1, 10]], [[2, 12], [2, 8]], [[1.5, 12], [0.5, 10], [2, 8]], [[2, 7], [2, 11]]] }),
+  musique_rafting_x: () => epopee('rafting_x', { graine: 53, bpm: 134, ton: 57, peau: 60, octave: 0, choeur: 0, rev: 0.28, perle: 'harpe', solo: 'flute', voix2: true,
+    accords: [ac(0, min), ac(-4, maj), ac(3, maj), ac(-2, maj), ac(0, min), ac(-4, maj), ac(5, min), ac(-5, maj)],
+    ostinato: [0, null, 2, 2, 3, null, 2, 2, 0, null, 2, 2, 4, null, 3, 2], accent: [1, 0, 0.2, 0.3, 0.8, 0, 0.2, 0.3, 1, 0, 0.2, 0.3, 0.9, 0, 0.4, 0.3],
+    gros: [1, 0, 0.35, 0.45, 0.8, 0, 0.35, 0.45, 1, 0, 0.35, 0.45, 0.8, 0, 0.6, 0.6], petit: [0, 0, 0, 0, 0.6, 0, 0.4, 0, 0, 0, 0.5, 0, 0.7, 0, 0, 0.5],
+    melodie: [[[1, 7], [0.5, 12], [0.5, 10], [2, 12]], [[1, 8], [1, 7], [2, 3]], [[1, 7], [0.5, 10], [0.5, 12], [2, 15]], [[1, 14], [1, 10], [2, 5]], [[1, 12], [0.5, 15], [0.5, 14], [2, 12]], [[1, 15], [1, 12], [2, 8]], [[1.5, 12], [0.5, 10], [1, 8], [1, 5]], [[3, 7], [1, 11]]] }),
+  musique_canyoning_x: () => epopee('canyoning_x', { graine: 54, bpm: 118, ton: 47, peau: 50, octave: 12, choeur: 12, rev: 0.46, perle: 'marimba', eclat: 2.4, solo: 'celesta',
+    accords: [ac(0, min), ac(-2, maj), ac(-4, maj), ac(-2, maj), ac(0, min), ac(3, maj), ac(-4, maj), ac(-5, maj)],
+    ostinato: [0, null, 2, 3, null, 2, 4, null, 0, null, 2, 3, null, 4, 3, 2], accent: [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0.8, 0.3, 0.2],
+    gros: [1, 0, 0, 0.8, 0, 0, 0.8, 0, 0, 0, 0.6, 0, 0.7, 0, 0, 0.4], petit: [0, 0, 0.4, 0, 0, 0.6, 0, 0.4, 0.6, 0, 0, 0.5, 0, 0.6, 0, 0.4],
+    melodie: [[[0.75, 12], [0.75, 10], [0.5, 7], [2, 3]], [[0.75, 10], [0.75, 7], [0.5, 5], [2, 2]], [[0.75, 8], [0.75, 7], [0.5, 3], [2, 0]], [[1, 2], [1, 5], [2, 10]], [[0.75, 12], [0.75, 14], [0.5, 15], [2, 12]], [[0.75, 10], [0.75, 12], [0.5, 14], [2, 10]], [[1, 8], [1, 12], [2, 15]], [[2, 14], [2, 11]]] }),
   riviere: () => { seed = 3; const sr = 32000, n = 14 * sr, f = 2 * sr, x = bruit(n + f), y = new Float32Array(n + f); mix(y, bp(x, 520, sr, 0.6), 0.55); mix(y, bp(bruit(n + f), 1500, sr, 0.7), 0.26); mix(y, pb(bruit(n + f), 180, sr), 0.5);
     for (let i = 0; i < y.length; i++) { const t = i / sr; y[i] *= 0.72 + 0.16 * Math.sin(2 * Math.PI * t / 4.7) + 0.12 * Math.sin(2 * Math.PI * t / 1.9 + 1); }
     for (let k = 0; k < 190; k++) bulle(y, sr, R(0, 15.8), R(320, 1250), R(0.03, 0.11), R(0.02, 0.10), R(1.2, 2.0)); wav('riviere', [boucle(y, n)], sr, 0.6); },
@@ -109,6 +179,7 @@ const faire = {
   pagaies: () => { const sr = 32000; for (let v = 1; v <= 3; v++) { seed = 30 + v; const n = 0.75 * sr | 0, a = bp(bruit(n), 900 + v * 130, sr, 0.8), b = ph(bruit(n), 3000, sr), y = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / sr; y[i] = a[i] * Math.min(1, t / 0.03) * Math.exp(-t * 7.5) * 1.6 + b[i] * 0.16 * Math.min(1, t / 0.015) * Math.exp(-t * 15); } for (let k = 0; k < 9; k++) bulle(y, sr, R(0.05, 0.5), R(420, 1100), R(0.03, 0.08), R(0.08, 0.26), 1.7); wav('pagaie' + v, [y], sr, 0.7); } },
   plouf: () => { seed = 40; const sr = 32000, n = 2.2 * sr | 0, a = pb(bruit(n), 700, sr), b = bp(bruit(n), 2200, sr, 0.5), y = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / sr; y[i] = a[i] * 2.2 * Math.exp(-t * 3.2) + b[i] * 0.8 * Math.exp(-t * 5) + 0.7 * Math.sin(2 * Math.PI * (58 + 45 * Math.exp(-t * 14)) * t) * Math.exp(-t * 6); } for (let k = 0; k < 46; k++) bulle(y, sr, R(0.15, 1.9), R(150, 620), R(0.05, 0.16), R(0.05, 0.22), 1.8); wav('plouf', [y], sr, 0.9); },
   choc: () => { seed = 41; const sr = 32000, n = 0.5 * sr | 0, a = pb(bruit(n), 500, sr), y = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / sr; y[i] = Math.sin(2 * Math.PI * (78 + 70 * Math.exp(-t * 26)) * t) * Math.exp(-t * 11) + a[i] * 1.1 * Math.exp(-t * 20); } wav('choc', [y], sr, 0.8); },
+  envol: () => { seed = 44; const sr = 32000, n = 0.9 * sr | 0, a = bruit(n), y = new Float32Array(n); let z1 = 0, z2 = 0; for (let i = 0; i < n; i++) { const k = i / n, f = 350 + 1900 * Math.sin(Math.PI * Math.pow(k, 0.7)), g = 2 * Math.sin(Math.PI * f / sr), h = a[i] - z2 - 0.55 * z1; z1 += g * h; z2 += g * z1; y[i] = z1 * Math.pow(Math.sin(Math.PI * Math.pow(k, 0.6)), 1.4); } wav('envol', [y], sr, 0.55); },
   corde: () => { seed = 42; const sr = 32000, n = 1.2 * sr | 0, f = 0.25 * sr | 0, a = bp(bruit(n + f), 1900, sr, 1.1), y = new Float32Array(n + f); for (let i = 0; i < y.length; i++) y[i] = a[i] * (0.55 + 0.45 * Math.sin(2 * Math.PI * 34 * i / sr)); wav('corde', [boucle(y, n)], sr, 0.4); },
   vent: () => { seed = 43; const sr = 32000, n = 12 * sr, f = 2 * sr, y = new Float32Array(n + f); const a = bp(bruit(n + f), 420, sr, 0.9), b = bp(bruit(n + f), 900, sr, 1.4); for (let i = 0; i < y.length; i++) { const t = i / sr; y[i] = a[i] * (0.6 + 0.4 * Math.sin(2 * Math.PI * t / 6)) + b[i] * 0.35 * (0.5 + 0.5 * Math.sin(2 * Math.PI * t / 4)); } wav('vent', [boucle(y, n)], sr, 0.5); },
   tintements: () => { const sr = 32000; const f = (nom, notes, pas, d) => { const S = new Scene(d, sr); notes.forEach((m, k) => { S.celesta(k * pas, m, 0.3, -0.3 + 0.6 * k / notes.length); S.harpe(k * pas, m - 12, 0.12, 0); }); const [L, Rr] = reverb(S.L, S.R, sr, 0.5, 0.84, 0.3); wav(nom, [L, Rr], sr, 0.7); };

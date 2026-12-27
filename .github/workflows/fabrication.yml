@@ -69,7 +69,7 @@ jobs:
           name: BaladeFeerique-PCVR
           path: jeu
 
-      - name: Ouvrir le menu et les quatre balades
+      - name: Ouvrir le menu et les huit parcours
         shell: pwsh
         run: |
           (Get-Item jeu/BaladeFeerique_PCVR.exe).VersionInfo | Format-List ProductName, ProductVersion, CompanyName
@@ -157,6 +157,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V="0.1.${{ github.run_number }}"
+          V="0.2.${{ github.run_number }}"
           gh release create "v$V" paquets/BaladeFeerique_PCVR.exe paquets/BaladeFeerique_Quest.apk \
             --target "$GITHUB_SHA" --title "Balade féerique VR $V" --notes-file docs/notes_de_version.md

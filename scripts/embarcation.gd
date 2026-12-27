@@ -1,12 +1,15 @@
 class_name Embarcation extends Node3D
 ## Kayak, canoe et raft : une petite physique de riviere, sans moteur physique, stable a 72-120 images/s.
 signal choc(force: float)
+signal envol()
+signal retombee(force: float, ou: Vector3)
 signal coup_de_pagaie(cote: int, force: float, ou: Vector3)
 
+const PLONGEE := 0.34   # la coque ne s'enfonce pas davantage a la reception
 const REGL := {
-	"kayak": {"oeil": 0.80, "siege": Vector3(0, 0, 0.18), "kf": 0.16, "kq": 0.10, "kl": 2.4, "pale": 3.2, "iner": 0.56, "amo": 2.0, "assist": 0.40, "rayon": 0.9, "dl": 1.7, "dw": 0.30},
-	"canoe": {"oeil": 0.98, "siege": Vector3(0, 0, 0.42), "kf": 0.18, "kq": 0.10, "kl": 2.2, "pale": 2.8, "iner": 0.30, "amo": 2.0, "assist": 0.70, "rayon": 1.0, "dl": 1.9, "dw": 0.40},
-	"rafting": {"oeil": 1.16, "siege": Vector3(0, 0, 0.34), "kf": 0.42, "kq": 0.10, "kl": 1.2, "pale": 1.45, "iner": 0.22, "amo": 1.7, "assist": 0.55, "rayon": 1.25, "dl": 1.4, "dw": 0.80},
+	"kayak": {"barre": 0.36, "oeil": 0.80, "siege": Vector3(0, 0, 0.18), "kf": 0.16, "kq": 0.10, "kl": 2.4, "pale": 3.2, "iner": 0.56, "amo": 2.0, "assist": 0.40, "rayon": 0.9, "dl": 1.7, "dw": 0.30},
+	"canoe": {"barre": 0.50, "oeil": 0.98, "siege": Vector3(0, 0, 0.42), "kf": 0.18, "kq": 0.10, "kl": 2.2, "pale": 2.8, "iner": 0.30, "amo": 2.0, "assist": 0.70, "rayon": 1.0, "dl": 1.9, "dw": 0.40},
+	"rafting": {"barre": 0.10, "oeil": 1.16, "siege": Vector3(0, 0, 0.34), "kf": 0.42, "kq": 0.10, "kl": 1.2, "pale": 1.45, "iner": 0.22, "amo": 1.7, "assist": 0.55, "rayon": 1.25, "dl": 1.4, "dw": 0.80},
 }
 var genre := "kayak"
 var c: Dictionary
@@ -24,11 +27,22 @@ var sillage: ShaderMaterial
 var lames_avant: Array = []
 var immersion := [0.0, 0.0]
 var arrive := false
+var t_arrive := 0.0
+var levier := 1.0   # les vrais gestes, plus courts que ceux du clavier, font tourner davantage
 var fantome := 0.0
 var bloque := 0.0
+var extreme := false         # grandes vagues et chutes : le bateau peut quitter l'eau
+var en_air := false
+var t_air := 0.0
+var tenu := false            # retenu au depart pendant le compte a rebours
+var _eau_avant := INF
+var gouverne := 0.0          # au clavier ou en mode repos : la pagaie sert aussi de gouvernail
+var effort := 0.0            # 1 = le joueur pagaie, 0 = il se laisse porter
+var _fmax := 5.0
 
 func preparer(g: String, riv: Riviere, s0: float) -> void:
-	genre = g; c = REGL[g]; R = riv
+	genre = g; c = REGL[g]; R = riv; extreme = riv.cfg.get("extreme", false)
+	if extreme: c = c.duplicate(); c.pale *= 1.30; c.iner *= {"kayak": 1.25, "canoe": 2.3, "rafting": 1.6}[g]; c.assist *= 1.8; _fmax = 6.0   # bateau plus vif pour viser les portes
 	match g:
 		"kayak": coque = Formes.kayak()
 		"canoe": coque = Formes.canoe()
@@ -53,8 +67,11 @@ func avancer(dt: float, lames: Array) -> void:
 	var s := -pos.z
 	var b := Basis(Vector3.UP, cap)
 	var W := R.courant(pos.x, s)
+	if arrive: t_arrive += dt; W *= maxf(0.0, 1.0 - t_arrive * 0.4)
 	var av := avant(); var dr := droite()
-	var acc := Vector3.ZERO; var couple := 0.0
+	if extreme: # la coque glisse vers ou pointe l'etrave : on va ou l'on regarde
+		var t0 := R.tangente(s); var face := av.dot(t0); W += (av - t0 * face) * W.length() * 0.45 * clampf(face * 2.0, 0.0, 1.0)
+	var acc := Vector3.ZERO; var couple := 0.0; var pousse := 0.0
 	# --- resistance de l'eau
 	var rel := vit - W
 	var f := rel.dot(av); var l := rel.dot(dr)
@@ -63,7 +80,7 @@ func avancer(dt: float, lames: Array) -> void:
 	# --- pales
 	for k in lames.size():
 		var p: Vector3 = lames[k]
-		var im := clampf(-(p.y - 0.10) / 0.24, 0.0, 1.0)
+		var im := 0.0 if en_air else clampf(-(p.y - 0.10) / 0.24, 0.0, 1.0)
 		var deb: float = immersion[k]
 		if k < lames_avant.size():
 			var v_loc: Vector3 = (p - lames_avant[k]) / dt
@@ -72,15 +89,21 @@ func avancer(dt: float, lames: Array) -> void:
 				var v_m := b * Vector3(v_loc.x, 0, v_loc.z) + vit + Vector3(rot * bras.z, 0, -rot * bras.x) - W
 				var fa := v_m.dot(av); var la := v_m.dot(dr)
 				var F := -(av * fa * absf(fa) + dr * la * absf(la) * 0.45) * float(c.pale) * im
-				F = F.limit_length(5.0)
-				acc += F
-				couple += (bras.z * F.x - bras.x * F.z) * float(c.iner)
+				F = F.limit_length(_fmax)
+				acc += F; pousse += F.length()
+				couple += (bras.z * F.x - bras.x * F.z) * float(c.iner) * levier
 				if absf(fa) > 0.9 and im > 0.5 and deb <= 0.5: coup_de_pagaie.emit(k, clampf(absf(fa) / 3.0, 0.2, 1.0), pos + b * p)
 		immersion[k] = im
 	lames_avant = lames.duplicate()
 	# --- aide douce : la riviere aligne le bateau
 	var cap_riv := atan2(-R.dcx(s + 6.0), 1.0)
-	couple += wrapf(cap_riv - cap, -PI, PI) * float(c.assist) * assistance
+	effort = lerpf(effort, clampf(pousse, 0.0, 1.0), 1.0 - exp(-(6.0 if pousse > 0.5 else 0.7) * dt))
+	couple += wrapf(cap_riv - cap, -PI, PI) * float(c.assist) * assistance * (1.0 - 0.85 * effort if extreme else 1.0)
+	# le stick tient la barre ; jamais a contre-courant : elle mollit en travers
+	var dev := wrapf(cap - cap_riv, -PI, PI); couple -= gouverne * (1.5 if extreme else float(c.barre)) * clampf((1.15 + dev * signf(gouverne)) / 0.55, 0.0, 1.0)
+	if extreme: # et la riviere redresse le bateau
+		effort = maxf(effort, absf(gouverne))
+		if absf(dev) > 0.95: couple -= signf(dev) * (absf(dev) - 0.95) * 3.5
 	couple -= rot * float(c.amo)
 	# --- berges : l'eau repousse doucement
 	var hw := R.demi_largeur(s); var e := R.ecart(pos.x, s); var lim := hw - float(c.dw) - 0.55
@@ -90,15 +113,18 @@ func avancer(dt: float, lames: Array) -> void:
 	# le nez glisse le long de la berge au lieu de s'y planter
 	if av.dot(lat) * signf(e) > 0.0: couple += wrapf(cap_riv - cap, -PI, PI) * bord * 1.8
 	# l'eau contourne les rochers et emporte le bateau avec elle
+	var portee := 4.5 + (vit.length() * 0.7 if extreme else 0.0); var poussee := 3.4 * (1.0 + vit.length() * 0.20 if extreme else 1.0)
 	for r in R.rochers:
 		var dd := Vector3(pos.x - r.x, 0, pos.z + r.y); var dist := dd.length(); var pr := float(r.z) * 1.05 + float(c.rayon)
-		if fantome <= 0.0 and dist < pr + 4.5 and dist > 0.01 and dd.dot(tg) < pr * 0.6:
+		if fantome <= 0.0 and dist < pr + portee and dist > 0.01 and dd.dot(tg) < pr * 0.6:
 			# toujours du cote ou il y a la place de passer
-			acc -= lat * signf(R.ecart(r.x, r.y)) * 3.4 * (1.0 - clampf((dist - pr) / 4.5, 0.0, 1.0))
+			acc -= lat * signf(R.ecart(r.x, r.y)) * poussee * (1.0 - clampf((dist - pr) / portee, 0.0, 1.0))
 	# jamais coince : apres 4 s sans avancer dans le courant, les rochers s'effacent un instant
 	fantome = maxf(fantome - dt, 0.0)
-	bloque = bloque + dt if vit.length() < 0.25 and not arrive and s > 4.0 else 0.0
+	bloque = bloque + dt if vit.length() < 0.25 and not arrive and not tenu and s > 4.0 else 0.0
 	if bloque > 4.0: fantome = 5.0; bloque = 0.0
+	if en_air: acc = Vector3.ZERO; couple = wrapf(cap_riv - cap, -PI, PI) * 0.8 - rot * 1.4   # plus d'appui : le bateau file tout droit
+	if tenu: acc = Vector3.ZERO; vit = Vector3.ZERO; couple = -rot * 2.0
 	vit += acc * dt; rot = clampf(rot + couple * dt, -1.4, 1.4)
 	pos.x += vit.x * dt; pos.z += vit.z * dt; cap = wrapf(cap + rot * dt, -PI, PI)
 	s = -pos.z; e = R.ecart(pos.x, s); hw = R.demi_largeur(s); lim = hw - float(c.dw) - 0.45
@@ -125,10 +151,13 @@ func avancer(dt: float, lames: Array) -> void:
 	var ya := R.surface(pos.x + av.x * dl, pos.z + av.z * dl, temps); var yr := R.surface(pos.x - av.x * dl, pos.z - av.z * dl, temps)
 	var yd := R.surface(pos.x + dr.x * dw, pos.z + dr.z * dw, temps); var yg := R.surface(pos.x - dr.x * dw, pos.z - dr.z * dw, temps)
 	var cible := (ya + yr + yd + yg) * 0.25 + 0.01
-	v_y += ((cible - pos.y) * 46.0 - v_y * 9.0) * dt; pos.y += v_y * dt
-	pos.y = clampf(pos.y, cible - 0.12, cible + 0.45)
+	if extreme: _vertical(dt, cible)
+	else:
+		v_y += ((cible - pos.y) * 46.0 - v_y * 9.0) * dt; pos.y += v_y * dt
+		pos.y = clampf(pos.y, cible - 0.12, cible + 0.45)
 	var but := Vector2(atan2(ya - yr, 2.0 * dl), atan2(yd - yg, 2.0 * dw) * 0.6 - l * 0.02)
-	assiette = assiette.lerp(but, 1.0 - exp(-5.0 * dt))
+	if extreme: but = Vector2(clampf(atan2(v_y, maxf(vit.length(), 2.0)) * 0.75 * clampf((pos.y - cible) / 4.5, 0.12, 1.0), -0.75, 0.35), assiette.y * 0.6) if en_air else Vector2(clampf(but.x, -0.60, 0.55), clampf(but.y, -0.40, 0.40))
+	assiette = assiette.lerp(but, 1.0 - exp(-(8.0 if en_air else 5.0) * dt))   # l'etrave se releve juste avant l'impact
 	_poser()
 
 func _poser() -> void:
@@ -137,5 +166,25 @@ func _poser() -> void:
 	if sillage and R:
 		var rel := (vit - R.courant(pos.x, -pos.z)).length()
 		sillage.set_shader_parameter("force", clampf(rel * 0.75 - 0.15, 0.0, 1.0))
+
+## Chute libre des que l'eau se derobe, plongeon et rebond a l'arrivee.
+func _vertical(dt: float, eau: float) -> void:
+	var v_eau := clampf((eau - _eau_avant) / dt, -14.0, 8.0) if _eau_avant < 1e8 else 0.0
+	_eau_avant = eau
+	if en_air:
+		t_air += dt; v_y -= 9.0 * dt; pos.y += v_y * dt
+		if pos.y <= eau:
+			en_air = false; var f := clampf(-(v_y - maxf(v_eau, -4.0)) / 10.0, 0.0, 1.0); pos.y = eau; v_y *= 0.32
+			# une grosse reception freine, jamais au point de laisser le bateau sans elan
+			var v := vit.length(); if v > 0.1: vit *= maxf(lerpf(1.0, 0.72, clampf((t_air - 0.45) / 0.6, 0.0, 1.0)), minf(1.0, 0.8 * R.courant(pos.x, -pos.z).length() / v))
+			if t_air > 0.22: retombee.emit(f, pos)
+	else:
+		v_y += clampf((eau - pos.y) * (46.0 + 260.0 * maxf(eau - pos.y, 0.0)) - (v_y - v_eau) * 9.0, -9.0, 90.0) * dt; pos.y += v_y * dt
+		if pos.y > eau + 0.20:
+			en_air = true; t_air = 0.0; v_y = minf(v_y, 1.9); envol.emit()   # une vague lance le bateau, sans l'envoyer au ciel
+	if pos.y < eau - PLONGEE: pos.y = eau - PLONGEE; v_y = maxf(v_y, v_eau)
+
+## Coup de pouce des portes de lumiere.
+func pousser(v: float) -> void: vit += R.tangente(-pos.z) * v
 
 func progres() -> float: return clampf(-pos.z / (R.longueur - 12.0), 0.0, 1.0)

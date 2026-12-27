@@ -1,6 +1,9 @@
 extends Node
-# Joue au vrai jeu avec un faux casque et de fausses manettes : -- mode [photos] [s de fin] [s de depart]
+const Pilote := preload("res://tools/pilote.gd")
+# Joue au vrai jeu avec un faux casque et de fausses manettes : -- parcours [photos] [s de fin] [s de depart]
+# parcours = kayak, canoe, rafting, canyoning, ou le meme suivi de _x pour le mode Extreme
 var m: Node; var j: Joueur; var tr := {}; var rates := 0; var debut := 0
+var relance := false   # la partie vient d'etre recommencee depuis le panneau de fin
 var tete := Vector3(0.35, 1.62, 0.25); var regard := 0.6
 
 func _ready() -> void:
@@ -13,11 +16,20 @@ func _ready() -> void:
 	m = load("res://scenes/main.tscn").instantiate(); add_child(m); j = m.joueur; j.vr = true; Engine.max_fps = 0; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await attendre(func() -> bool: return m.etat == 0, "menu affiche"); await images(20)
 	verif("tete recentree sur le ponton", j.cam.global_position.distance_to(j.base.origin) < 0.02 and absf(wrapf(j.cam.global_transform.basis.get_euler().y - j.base.basis.get_euler().y, -PI, PI)) < 0.02)
+	var genre := Biomes.genre(mode)
+	if mode.ends_with("_x"): await cliquer(0, "mode_extreme"); await images(4); verif("cartes du mode Extreme", m.panneau.boutons[0].id == "kayak_x")
 	await cliquer(1, mode); if a.size() > 1: await photo(mode, 0)
-	await attendre(func() -> bool: return m.etat == 1, "balade lancee a la manette : " + mode); verif("bon mode", m.mode == mode)
-	await images(10); Engine.time_scale = 4.0
-	if mode == "canyoning": await canyoning(a)
+	await attendre(func() -> bool: return m.etat == 1, "balade lancee a la manette : " + mode); verif("bon parcours", m.parcours == mode and m.mode == genre)
+	await images(10)
+	if m.course: # compte a rebours : on ne bouge pas, puis le chrono part
+		var p0: Vector3 = m.bateau.pos if m.bateau else m.canyon.oeil; var t1: float = m.duree
+		while not m.course.parti: await get_tree().process_frame
+		var p1: Vector3 = m.bateau.pos if m.bateau else m.canyon.oeil; verif("depart retenu pendant le compte a rebours (%.1f s)" % (m.duree - t1), Vector2(p1.x - p0.x, p1.z - p0.z).length() < 0.15)
+		if a.size() > 1: await photo(mode, 9)
+	Engine.time_scale = 4.0
+	if genre == "canyoning": await canyoning(a, mode)
 	else: await bateau(a, mode)
+	if m.course and not relance: verif("chrono en marche : " + m.course.cadran.text, m.course.chrono > 5.0 and m.course.suivante > 0)
 	Engine.time_scale = 1.0; tr.left_hand.set_input("menu_button", true); await images(4); tr.left_hand.set_input("menu_button", false); verif("pause au bouton menu", m.etat == 2); await images(60)
 	if a.size() > 1: await photo(mode, 8)
 	await cliquer(0, "reprendre"); await images(4); verif("reprise a la manette gauche", m.etat == 1)
@@ -50,43 +62,31 @@ func cliquer(k: int, id: String) -> void:
 	verif("laser sur le bouton " + id, m.panneau.survol >= 0 and m.panneau.boutons[m.panneau.survol].id == id)
 	entree(k, "trigger", 1.0); await images(3); entree(k, "trigger", 0.0)
 
-## Gestes d'un vrai pagayeur, moins amples que ceux du clavier ; cote : -1 gauche seule, 0 les deux, 1 droite seule.
 func gestes(mode: String, t: float, cote: int) -> void:
-	var b: Embarcation = m.bateau; var o: Vector3 = (b.c.siege as Vector3) + Vector3(0, b.c.oeil, 0); var th := t * TAU * 0.6; var h := [Vector3.ZERO, Vector3.ZERO]
-	match mode:
-		"kayak":
-			var r := 0.75 * sin(th)
-			if cote < 0: r = minf(r, 0.0)
-			elif cote > 0: r = maxf(r, 0.0)
-			var l := 0.55 * cos(th); var ax := Vector3(cos(r) * cos(l), -sin(r), -cos(r) * sin(l)); var c := o + Vector3(0, -0.38, -0.42); h = [c - ax * 0.36, c + ax * 0.36]
-		"canoe":
-			var sg := -1.0 if cote < 0 else 1.0; var pale := o + Vector3(sg * 0.72, -0.62 - 0.50 * clampf(sin(th), -0.35, 1.0), -0.70 - 0.45 * cos(th)); var haut := o + Vector3(sg * 0.10, -0.22, -0.55 - 0.08 * cos(th)); var bas := haut + (pale - haut).normalized() * 0.62
-			h = [haut, bas] if sg > 0 else [bas, haut]
-		_:
-			for k in 2:
-				var sg := -1.0 if k == 0 else 1.0; var act := cote == 0 or (cote < 0) == (k == 0); var am := 0.85 if act else 0.0
-				var piv := Vector3(0.98 * sg, 0.645, -0.42); var ax := Vector3(sg, -0.12 - 0.40 * sin(th) * am + (0.1 if not act else 0.0), -0.62 * cos(th) * am).normalized(); h[k] = piv - ax * 0.62
+	var b: Embarcation = m.bateau; var h := Pilote.mains(mode, b.c, t * TAU * 0.6, cote)
 	for k in 2: var w := b.global_transform * Transform3D(Basis(), h[k]); pose(k, "grip", w); pose(k, "aim", w)
 
 func bateau(a: Array, mode: String) -> void:
 	for e in [["des deux cotes", 0, 14.0], ["a gauche seulement", -1, 7.0], ["a droite seulement", 1, 7.0]]:
-		var b: Embarcation = m.bateau; b.assistance = 0.0 if e[1] != 0 else 1.0; var s0 := -b.pos.z; var t0: float = m.duree; var c0 := b.cap; var propre := 0.0; var n := 0; var t := 0.0; var clichee := false; var tourne := 0.0; var cap_av := b.cap
+		var b: Embarcation = m.bateau; b.assistance = 0.0 if e[1] != 0 else 1.0; var s0 := -b.pos.z; var t0: float = m.duree; var c0 := b.cap; var propre := 0.0; var n := 0; var t := 0.0; var clichee := false; var tourne := 0.0; var cap_av := b.cap; var lacet := 0.0; var dev0 := ecart_cap(b); var virage := 0.0
 		while m.duree - t0 < e[2]:
-			await get_tree().process_frame; t = m.duree - t0; gestes(mode, t, e[1]); propre += (b.vit - monde_courant(b)).dot(b.avant()); n += 1; tourne += wrapf(b.cap - cap_av, -PI, PI); cap_av = b.cap
+			await get_tree().process_frame; t = m.duree - t0; gestes(m.mode, t, e[1]); propre += (b.vit - monde_courant(b)).dot(b.avant()); n += 1; tourne += wrapf(b.cap - cap_av, -PI, PI); cap_av = b.cap; lacet += absf(b.rot); if t < 5.0: virage = maxf(virage, (ecart_cap(b) - dev0) * float(e[1]))
 			if a.size() > 1 and not clichee and t > e[2] * 0.62: clichee = true; await photo(mode, 1 + int(e[1]) + 1)
-		print("      pagayer %s : %.2f m/s de plus que le courant, %.0f m parcourus, cap %+.0f degres" % [e[0], propre / n, -b.pos.z - s0, rad_to_deg(tourne)])
+		print("      pagayer %s : %.2f m/s de plus que le courant, %.0f m parcourus, cap %+.0f degres, rotation moyenne %.0f degres/s, virage en 5 s %.0f degres" % [e[0], propre / n, -b.pos.z - s0, rad_to_deg(tourne), rad_to_deg(lacet / n), rad_to_deg(virage)])
 		if e[1] == 0: verif("les mains font avancer le bateau", propre / n > 0.35)
-		else: verif("tourne du bon cote", tourne * e[1] > 0.12)
+		else: verif("tourne du bon cote", virage > 0.12)
 	# balade sans effort : le stick fait pagayer tout seul
 	for e in [[Vector2(0, 1), 0.0], [Vector2(0.9, 0.4), -1.0], [Vector2(-0.9, 0.4), 1.0]]:
-		var b: Embarcation = m.bateau; var t0: float = m.duree; var propre := 0.0; var n := 0; var tourne := 0.0; var cap_av := b.cap; b.assistance = 0.0 if e[1] != 0.0 else 1.0; entree(0, "primary", e[0])
-		while m.duree - t0 < 6.0: await get_tree().process_frame; propre += (b.vit - monde_courant(b)).dot(b.avant()); n += 1; tourne += wrapf(b.cap - cap_av, -PI, PI); cap_av = b.cap
+		var b: Embarcation = m.bateau; var t0: float = m.duree; var propre := 0.0; var n := 0; var tourne := 0.0; var dev0 := ecart_cap(b); var virage := 0.0; var cap_av := b.cap; b.assistance = 0.0 if e[1] != 0.0 else 1.0; entree(0, "primary", e[0])
+		while m.duree - t0 < 6.0: await get_tree().process_frame; propre += (b.vit - monde_courant(b)).dot(b.avant()); n += 1; tourne += wrapf(b.cap - cap_av, -PI, PI); cap_av = b.cap; virage = maxf(virage, (ecart_cap(b) - dev0) * float(e[1]))
 		entree(0, "primary", Vector2.ZERO); print("      stick %s : %.2f m/s, cap %+.0f degres" % [e[0], propre / n, rad_to_deg(tourne)])
 		if e[1] == 0.0: verif("le stick fait avancer", propre / n > 0.35); if a.size() > 1: await photo(mode, 5)
-		if e[1] != 0.0: verif("le stick tourne du bon cote", tourne * e[1] > 0.12)
+		if e[1] != 0.0: verif("le stick tourne du bon cote (%.0f degres)" % rad_to_deg(virage), virage > 0.12)
+## Cap par rapport a la riviere : la berge redresse le bateau, seul le virage du debut compte.
+func ecart_cap(b: Embarcation) -> float: return wrapf(b.cap - atan2(-b.R.dcx(-b.pos.z), 1.0), -PI, PI)
 func monde_courant(b: Embarcation) -> Vector3: return m.monde.R.courant(b.pos.x, -b.pos.z)
 
-func canyoning(a: Array) -> void:
+func canyoning(a: Array, mode: String) -> void:
 	var c: Canyon = m.canyon; var R: Riviere = m.monde.R; var vu := {}; var t := 0.0; var debut_ := Time.get_ticks_msec()
 	if a.size() > 3:
 		var sd := float(a[3]); c.oeil = Vector3(R.cx(sd), R.eau_y(sd) + 0.5, -sd); c.idx = 0; while c.idx < R.chutes.size() and R.chutes[c.idx][0] < sd: c.idx += 1
@@ -95,7 +95,7 @@ func canyoning(a: Array) -> void:
 		await get_tree().process_frame; t = m.duree; var s := -c.oeil.z; var d := Vector3(R.cx(s + 3.0), 0, -(s + 3.0)) - c.oeil; var cap := atan2(-d.x, -d.z); var lb := Basis(Vector3.UP, cap - c.cap)
 		tr.head.set_pose("default", Transform3D(Basis(Vector3.UP, regard + cap - c.cap), tete), Vector3.ZERO, Vector3.ZERO, XRPose.XR_TRACKING_CONFIDENCE_HIGH)
 		var h := [lb * Vector3(-0.22, -0.55, -0.25), lb * Vector3(0.22, -0.55, -0.25)]; var st := Vector2(0, 1); var gr := [0.0, 0.0]
-		var incl := deg_to_rad(40.0); var bord: bool = c.type() == "rappel" and R.chutes[c.idx][0] - s < 1.5
+		var incl := deg_to_rad(40.0); var bord: bool = c.type() in ["rappel", "tyrolienne"] and c.idx < R.chutes.size() and R.chutes[c.idx][0] - s < 1.5
 		if c.etat == Canyon.E.MARCHE and c.nage() and not bord:
 			st = Vector2.ZERO; var ph := fposmod(t / 1.3, 1.0); var z := lerpf(-0.65, 0.05, ph / 0.55) if ph < 0.55 else lerpf(0.05, -0.65, (ph - 0.55) / 0.45); var y := -0.62 if ph < 0.55 else -0.25; h = [lb * Vector3(-0.25, y, z), lb * Vector3(0.25, y, z)]
 		elif c.etat == Canyon.E.RAPPEL or bord:
@@ -103,8 +103,8 @@ func canyoning(a: Array) -> void:
 		entree(0, "primary", st)
 		for k in 2: var w := j.base * Transform3D(lb * Basis(Vector3.RIGHT, incl), h[k]); pose(k, "grip", w); pose(k, "aim", w); entree(k, "grip", gr[k])
 		var cle := "%d_%d" % [c.etat, c.idx]
-		if a.size() > 1 and not vu.has(cle) and c.t_etat > [2.5, 0.35, 0.5, 0.8, 2.0, 2.2][c.etat]: vu[cle] = 1; await photo("canyoning_" + ["marche", "saut", "plongee", "accroche", "rappel", "glisse"][c.etat], c.idx)
+		if a.size() > 1 and not vu.has(cle) and c.t_etat > [2.5, 0.35, 0.5, 0.8, 2.0, 2.2, 3.4][c.etat]: vu[cle] = 1; await photo(mode + "_" + ["marche", "saut", "plongee", "accroche", "rappel", "glisse", "tyro"][c.etat], c.idx)
 	entree(0, "primary", Vector2.ZERO)
-	if a.size() > 2 and float(a[2]) < 400.0: verif("arrive a s=%.0f" % -c.oeil.z, -c.oeil.z > float(a[2])); return
-	verif("canyon termine", c.arrive); await images(90); await photo("canyoning_fin", 0); verif("panneau de fin", m.etat == 3)
+	if a.size() > 2 and float(a[2]) < R.longueur - 30.0: verif("arrive a s=%.0f" % -c.oeil.z, -c.oeil.z > float(a[2])); return
+	verif("canyon termine", c.arrive); await images(90); await photo(mode + "_fin", 0); verif("panneau de fin", m.etat == 3); if m.course: verif("chrono arrete a l'arrivee : " + m.course.cadran.text, m.course.chrono > 5.0); relance = true
 	await cliquer(1, "recommencer"); await attendre(func() -> bool: return m.etat == 1, "balade relancee depuis la fin")

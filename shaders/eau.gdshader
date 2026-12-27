@@ -10,6 +10,7 @@ uniform vec3 ciel_h : source_color = vec3(0.9,0.7,0.6);
 uniform vec3 ciel_z : source_color = vec3(0.3,0.5,0.8);
 uniform float vitesse = 1.0;
 uniform float jour = 1.0;
+uniform float houle = 0.34;
 global uniform float temps_eau;
 varying vec3 wp;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
@@ -33,7 +34,7 @@ vec3 reflet_rive(vec3 r, vec2 u, vec3 ciel){
 void vertex(){
 	bords=CUSTOM0;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
-	float a=0.03+0.34*COLOR.g*(1.0-COLOR.b);
+	float a=0.03+houle*COLOR.g*(1.0-COLOR.b);
 	float s=-wp.z;
 	float y=a*(sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7))*smoothstep(0.0,0.25,COLOR.r);
 	VERTEX.y+=y;

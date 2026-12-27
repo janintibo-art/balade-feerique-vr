@@ -13,6 +13,10 @@ var gorges: Array = []    # [s0, s1, force]
 var lacs: Array = []      # [s, rayon, ajout de largeur]
 var pente := 0.004
 var rochers: Array = []   # Vector3(x, s, rayon)
+var tunnels: Array = []   # [s0, s1, hauteur]
+var houle := 0.34         # hauteur des vagues dans les rapides
+var pente_rapide := 0.030
+var navigable := true     # les bateaux descendent les chutes
 
 func _init(c: Dictionary) -> void:
 	cfg = c
@@ -22,7 +26,7 @@ func _init(c: Dictionary) -> void:
 	rapides = c.get("rapides", [])
 	gorges = c.get("gorges", [])
 	lacs = c.get("lacs", [])
-	pente = c.get("pente", 0.004)
+	pente = c.get("pente", 0.004); houle = c.get("houle", 0.34); pente_rapide = c.get("pente_rapide", 0.030); tunnels = c.get("tunnels", []); navigable = not c.has("gue")
 	na.seed = c.graine; na.frequency = 0.0085; na.fractal_octaves = 4
 	nb.seed = c.graine + 5; nb.frequency = 0.075; nb.fractal_octaves = 3
 	nf.seed = c.graine + 9; nf.frequency = 0.05; nf.fractal_octaves = 2
@@ -51,6 +55,18 @@ func gorge(s: float) -> float:
 func remous(s: float) -> float:
 	var g := 0.0
 	for q in rapides: g = maxf(g, bosse(s, q[0], q[1], 7.0) * q[2])
+	if navigable and not chutes.is_empty(): g = maxf(g, bouillon(s) * 0.95)
+	return g
+
+## Eau blanche au pied des chutes.
+func bouillon(s: float) -> float:
+	var g := 0.0
+	for c in chutes: g = maxf(g, smoothstep(c[0] - 2.0, c[0] + c[2], s) * (1.0 - smoothstep(c[0] + c[2] + 1.0, c[0] + c[2] + 9.0, s)))
+	return g
+
+func tunnel(s: float) -> float:
+	var g := 0.0
+	for q in tunnels: g = maxf(g, bosse(s, q[0] + 5.0, q[1] - 5.0, 6.0))
 	return g
 
 func demi_largeur(s: float) -> float:
@@ -75,7 +91,7 @@ func eau_y(s: float) -> float:
 	for c in chutes:
 		y -= c[1] * smoothstep(c[0], c[0] + c[2], s)
 	for r in rapides:
-		y -= r[2] * 0.030 * clampf(s - r[0], 0.0, r[1] - r[0])
+		y -= r[2] * pente_rapide * clampf(s - r[0], 0.0, r[1] - r[0])
 	return y
 
 func eau_moy(s: float) -> float:
@@ -83,7 +99,10 @@ func eau_moy(s: float) -> float:
 
 func vitesse(s: float) -> float:
 	var l: float = cfg.largeur
-	return cfg.courant * clampf(l / demi_largeur(s), 0.55, 1.5) * (1.0 + 1.1 * remous(s))
+	var v: float = cfg.courant * clampf(l / demi_largeur(s), 0.55, 1.5) * (1.0 + 1.1 * remous(s))
+	if navigable:
+		for c in chutes: if c[2] >= 6.0: v += 4.0 * bosse(s, c[0] + 5.0, c[0] + c[2], 5.0)
+	return minf(v, cfg.get("vitesse_max", 10.0))
 
 func courant(x: float, s: float) -> Vector3:
 	var d := absf(x - cx(s)) / demi_largeur(s)
@@ -109,14 +128,14 @@ func sol(x: float, s: float) -> float:
 	var cr := 1.0 - absf(na.get_noise_2d(x * 0.8 + 400.0, s * 0.8))
 	h += cfg.relief * pow(smoothstep(22.0, 210.0, t), 1.35) * (0.45 + 0.75 * cr * cr)
 	if g > 0.001:
-		var j := t + nf.get_noise_2d(x, s) * 3.6
+		var j := t + nf.get_noise_2d(x, s) * 3.6 - (4.6 * tunnel(s) if not tunnels.is_empty() else 0.0)
 		var gh: float = cfg.falaise * (0.85 + 0.45 * na.get_noise_2d(s * 1.7, 77.0 + signf(x - cx(s)) * 50.0))
 		h += g * gh * (0.42 * smoothstep(1.2, 5.5, j) + 0.28 * smoothstep(9.0, 13.0, j + a * 6.0) + 0.30 * smoothstep(19.0, 26.0, j + a * 9.0))
 	return h
 
 func vague(x: float, z: float, t: float) -> float:
 	var s := -z
-	var a := 0.03 + 0.34 * remous(s)
+	var a := 0.03 + houle * remous(s)
 	return a * (sin(s * 0.9 - t * 2.6 + x * 0.35) + 0.6 * sin(s * 0.47 + x * 0.8 - t * 1.7))
 
 func surface(x: float, z: float, t: float) -> float:

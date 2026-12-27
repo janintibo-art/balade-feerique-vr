@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_always, shadows_disabled;
 // COLOR : r = profondeur, g = remous, b = chute, a = lumiere cuite
 uniform sampler2D nrm : repeat_enable, filter_linear_mipmap; uniform sampler2D bruit : repeat_enable, filter_linear_mipmap;
 uniform vec3 clair : source_color; uniform vec3 profond : source_color; uniform vec3 lueur : source_color = vec3(0.0); uniform vec3 ciel_h : source_color; uniform vec3 ciel_z : source_color;
-uniform float vitesse = 1.0; uniform float jour = 1.0; uniform float plein = 0.42;
+uniform float vitesse = 1.0; uniform float jour = 1.0; uniform float plein = 0.42; uniform float houle = 0.34;
 uniform vec3 q_dir = vec3(0.0,1.0,0.0); uniform vec3 q_soleil = vec3(1.0); uniform vec3 q_amb = vec3(0.5); uniform vec3 q_voile = vec3(0.0); uniform float q_reflet = 1.0;
 global uniform float temps_eau;
 varying vec3 wp; varying vec3 gn;
@@ -24,7 +24,7 @@ vec3 reflet_rive(vec3 r, vec2 u, vec3 ciel){
 void vertex(){
 	bords=CUSTOM0;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; gn=normalize(mat3(MODEL_MATRIX)*NORMAL); if(gn.y<0.0) gn=-gn;
-	float a=0.03+0.34*COLOR.g*(1.0-COLOR.b); float s=-wp.z;
+	float a=0.03+houle*COLOR.g*(1.0-COLOR.b); float s=-wp.z;
 	VERTEX.y+=a*(sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7))*smoothstep(0.0,0.25,COLOR.r);
 }
 void fragment(){

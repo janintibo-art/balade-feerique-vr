@@ -1,6 +1,9 @@
 # Balade féerique VR
 
-Quatre promenades au fil de l'eau en réalité virtuelle, dans des paysages de conte. On ne court pas après un chrono : on pagaie, on regarde, on éveille les lotus en passant près d'eux.
+Kayak, canoë, rafting et canyoning en réalité virtuelle, dans des paysages de conte. Le menu propose deux façons de jouer :
+
+- **Balade** : on pagaie, on regarde, on éveille les lotus en passant près d'eux. Aucun chrono.
+- **Extrême** : quatre autres paysages, un courant rapide, de grandes chutes, des portes de lumière et un chrono.
 
 ![Menu du jeu](docs/captures/menu.jpg)
 
@@ -22,6 +25,21 @@ Toutes les versions sont sur la [page des versions](https://github.com/janintibo
 | **Rafting : les gorges d'or.** Soleil d'automne, rapides joyeux et grandes cascades. | ![Rafting](docs/captures/rafting.jpg) |
 | **Canyoning : le canyon d'émeraude.** Bassins turquoise, sauts, rappels et toboggan. | ![Canyoning](docs/captures/canyoning.jpg) |
 
+## Le mode Extrême
+
+![Le menu en mode Extrême](docs/captures/menu_extreme.jpg)
+
+| | |
+| --- | --- |
+| **Kayak : la vallée du volcan.** Orgues de basalte, coulées de lave et quatre chutes, la dernière de dix mètres. | ![Kayak extrême](docs/captures/kayak_x.jpg) |
+| **Canoë : les glaces de l'aurore.** Glaciers bleus, toboggans de glace et grand tunnel. | ![Canoë extrême](docs/captures/canoe_x.jpg) |
+| **Rafting : le canyon des géants.** Falaises rouges, vagues immenses et arcs-en-ciel. | ![Rafting extrême](docs/captures/rafting_x.jpg) |
+| **Canyoning : le gouffre aux cristaux.** Sauts, rappel géant et une tyrolienne de cent mètres. | ![Canyoning extrême](docs/captures/canyoning_x.jpg) |
+
+Après le compte à rebours, passez dans les portes de lumière, à droite, à gauche et même en plein vol. Une porte manquée coûte 5 secondes. À l'arrivée, le temps donne une médaille d'or, d'argent ou de bronze, et le jeu garde votre record sur chaque parcours.
+
+![L'arrivée et sa médaille](docs/captures/medaille.jpg)
+
 ## Installer
 
 **Sur PC.** Lancez votre casque (SteamVR, Quest Link ou Virtual Desktop), puis `BaladeFeerique_PCVR.exe`. Sans casque, le jeu s'ouvre dans une fenêtre. Le fichier n'a pas de signature payante : Windows peut afficher un avertissement au premier lancement.
@@ -37,13 +55,14 @@ Toutes les versions sont sur la [page des versions](https://github.com/janintibo
 | Rafting | Une rame dans chaque main : levez les poignées, poussez, recommencez | Z Q S D ou les flèches |
 | Canyoning | Stick gauche pour avancer, stick droit pour tourner. Nagez avec les bras, serrez la corde pour les rappels | Z Q S D ou les flèches |
 
+- **Tyrolienne :** avancez jusqu'au bord et saisissez la poignée.
 - **Se reposer :** en bateau, poussez le stick gauche et les coups de pagaie se font tout seuls.
 - **Menu :** bouton menu de la manette gauche, ou Échap. Pointez avec la manette et appuyez sur la gâchette.
-- **Confort :** la vue suit seulement le cap du bateau, jamais le roulis des vagues. Un tunnel sombre se referme un peu dans les passages vifs (réglable). La vue se recentre depuis le menu.
+- **Confort :** la vue suit seulement le cap du bateau, jamais le roulis des vagues. Un tunnel sombre se referme un peu dans les passages vifs et pendant les chutes (réglable). Pour une première fois en VR, commencez par le mode Balade. La vue se recentre depuis le menu.
 
 ## Où en est le jeu
 
-Les quatre balades se jouent du début à la fin. Le jeu a été essayé sur PC, avec un casque et des manettes simulés. **Il n'a pas encore été essayé dans un vrai casque** : la fluidité sur Quest 2 et Quest 3 et le geste de la pagaie restent à régler avec vos retours.
+Les quatre balades et les quatre parcours extrêmes se jouent du début à la fin. Le jeu a été essayé sur PC, avec un casque et des manettes simulés. **Il n'a pas encore été essayé dans un vrai casque** : la fluidité sur Quest 2 et Quest 3 et le geste de la pagaie restent à régler avec vos retours.
 
 ![Le rafting avec les réglages Quest](docs/captures/quest.jpg)
 
@@ -53,13 +72,13 @@ Sur Quest, la lumière est calculée plus simplement et la végétation est moin
 
 Il faut [Godot 4.7.2](https://godotengine.org). Ouvrez `project.godot` et lancez la scène principale.
 
-À chaque changement sur `main`, GitHub fabrique le `.exe` et l'`.apk`, ouvre le jeu et ses quatre balades sous Windows, vérifie l'APK, puis met les deux fichiers sur la page des versions (`.github/workflows/fabrication.yml`).
+À chaque changement sur `main`, GitHub fabrique le `.exe` et l'`.apk`, ouvre le jeu et ses huit parcours sous Windows, vérifie l'APK, puis met les deux fichiers sur la page des versions (`.github/workflows/fabrication.yml`).
 
 Pour garder la même signature d'une version Quest à l'autre, ajoutez au dépôt les secrets `BALADE_KEYSTORE_BASE64` et `BALADE_KEYSTORE_PASSWORD` (alias de la clé : `balade`).
 
-- `scripts/` : la rivière, les paysages, les bateaux, le canyoning, le menu.
+- `scripts/` : la rivière, les paysages (`biomes.gd` et `extremes.gd`), les bateaux, le canyoning, les courses, le menu.
 - `shaders/` : eau, ciel, feuillage. Les fichiers en `_q` sont les versions Quest.
-- `mondes/` : les paysages déjà générés. Après un changement dans la génération : `bash tools/tout.sh cuire kayak canoe rafting canyoning`.
+- `mondes/` : les paysages déjà générés. Après un changement dans la génération : `bash tools/tout.sh cuire kayak canoe rafting canyoning` (et les mêmes noms suivis de `_x` pour le mode Extrême).
 - `assets/` : textures, musiques et sons, tous fabriqués par des programmes pour ce jeu.
 - `tools/` : photos, essais de physique, casque et manettes simulés.
 

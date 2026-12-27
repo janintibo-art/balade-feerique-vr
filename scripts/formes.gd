@@ -311,3 +311,30 @@ static func porte(rayon: float, teinte: Color) -> Node3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = teinte; m.vertex_color_use_as_albedo = true; m.emission_enabled = true; m.emission = teinte; m.emission_energy_multiplier = 1.5; m.roughness = 0.4
 	r.add_child(noeud(g.maillage(), m, "Anneau", false))
 	return r
+
+## Tyrolienne : deux portiques, un cable et un chariot a poignee.
+static func tyrolienne(a: Vector3, b: Vector3, f: Callable) -> Node3D:
+	var r := Node3D.new(); r.name = "Tyrolienne"; var g := Geo.new(); var pts := []; var ry := []; var av := (b - a); av.y = 0.0; av = av.normalized(); var lat := av.cross(Vector3.UP).normalized()
+	for k in 41: pts.append(f.call(k / 40.0)); ry.append(0.016)
+	pts.push_front(a - av * 1.6 + Vector3(0, 0.05, 0)); ry.append(0.016); pts.append(b + av * 9.0 + Vector3(0, 0.6, 0)); ry.append(0.016); g.tube(pts, ry, 6, Color(0.62, 0.66, 0.74))
+	r.add_child(noeud(g.maillage(), peinture(0.35, 0.6), "Cable", false)); g = Geo.new()
+	for q in [[a - av * 0.5, 2.9], [b + av * 9.0 + Vector3(0, 0.6, 0), 5.5]]:
+		var o: Vector3 = q[0]; var h: float = q[1]
+		for sg in [-1.0, 1.0]: g.tube([o + lat * sg * 1.7 + Vector3.DOWN * h, o + lat * sg * 1.25 + Vector3.UP * 0.12], [0.10, 0.075], 8, Color(0.46, 0.30, 0.20))
+		g.tube([o - lat * 1.55 + Vector3.UP * 0.02, o + lat * 1.55 + Vector3.UP * 0.02], [0.085, 0.085], 8, Color(0.52, 0.34, 0.22))
+	g.normales(); r.add_child(noeud(g.maillage(), peinture(0.75), "Portiques")); g = Geo.new()
+	var cn := Node3D.new(); cn.name = "Chariot"; cn.position = a; cn.rotation.y = atan2(-av.x, -av.z); r.add_child(cn)
+	for z in [-0.13, 0.13]: g.tube([Vector3(-0.02, 0.05, z), Vector3(0.02, 0.05, z)], [0.055, 0.055], 12, Color(0.92, 0.74, 0.34))
+	g.tube([Vector3(0, 0.05, -0.17), Vector3(0, 0.05, 0.17)], [0.018, 0.018], 6, Color(0.80, 0.82, 0.88)); g.tube([Vector3(0, 0.03, 0), Vector3(0, -0.46, 0)], [0.013, 0.013], 6, Color(0.75, 0.30, 0.24)); g.tube([Vector3(-0.27, -0.46, 0), Vector3(0.27, -0.46, 0)], [0.017, 0.017], 8, Color(0.16, 0.16, 0.20))
+	cn.add_child(noeud(g.maillage(), peinture(0.3, 0.5), "Poulie", false)); return r
+
+## Medaille de fin de parcours : un disque, sa couronne et son ruban.
+static func medaille(metal: Color) -> Node3D:
+	var r := Node3D.new(); r.name = "Medaille"; var g := Geo.new(); var pts := []; var ry := []
+	for k in 41: var a := TAU * k / 40.0; pts.append(Vector3(cos(a), sin(a), 0) * 0.112); ry.append(0.014)
+	g.tube(pts, ry, 8, metal)
+	for k in 12: # petits rayons
+		var a := TAU * k / 12.0; g.tube([Vector3(cos(a), sin(a), 0) * 0.050 + Vector3(0, 0, 0.012), Vector3(cos(a), sin(a), 0) * (0.092 if k % 2 == 0 else 0.076) + Vector3(0, 0, 0.012)], [0.010, 0.003], 6, metal.lightened(0.25))
+	r.add_child(noeud(g.maillage(), peinture(0.28, 0.55), "Couronne", false))
+	var c := CylinderMesh.new(); c.top_radius = 0.108; c.bottom_radius = 0.108; c.height = 0.016; c.radial_segments = 40; var m := StandardMaterial3D.new(); m.albedo_color = metal.darkened(0.12); m.metallic = 0.55; m.roughness = 0.32; m.emission_enabled = true; m.emission = metal; m.emission_energy_multiplier = 0.22
+	var d := noeud(c, m, "Disque", false); d.rotation.x = PI * 0.5; r.add_child(d); return r

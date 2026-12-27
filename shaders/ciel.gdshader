@@ -3,7 +3,7 @@ uniform sampler2D bruit : repeat_enable, filter_linear_mipmap;
 uniform vec3 zenith : source_color; uniform vec3 milieu : source_color; uniform vec3 horizon : source_color;
 uniform vec3 soleil_c : source_color = vec3(1.0,0.85,0.6);
 uniform vec3 nuage_c : source_color = vec3(1.0); uniform vec3 nuage_o : source_color = vec3(0.6);
-uniform float etoiles = 0.0; uniform float aurore = 0.0; uniform float lune = 0.0; uniform float nuages = 1.0;
+uniform float etoiles = 0.0; uniform float aurore = 0.0; uniform float lune = 0.0; uniform float nuages = 1.0; uniform float arc = 0.0;
 uniform vec3 lune_dir = vec3(-0.35,0.42,-0.84);
 float h(vec3 p){ p=fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 void sky(){
@@ -49,6 +49,11 @@ void sky(){
 		float a=smoothstep(0.50,0.72,n)*smoothstep(0.01,0.16,d.y)*nuages;
 		vec3 nc=mix(nuage_o,nuage_c,clamp(0.55+(n-n2)*4.0+pow(sd,4.0)*0.5,0.0,1.25));
 		c=mix(c,nc,a*0.85);
+	}
+	if(arc>0.01 && d.y>0.0){ // arc-en-ciel, a 42 degres du point oppose au soleil
+		float an=degrees(acos(clamp(dot(d,-LIGHT0_DIRECTION),-1.0,1.0))); float k=(an-40.2)/2.6;
+		vec3 a=clamp(vec3(1.5-abs(k-0.92)*3.6,1.4-abs(k-0.52)*3.6,1.5-abs(k-0.12)*3.6),0.0,1.0)*smoothstep(-0.25,0.05,k)*smoothstep(1.25,0.95,k);
+		c+=(a*0.55+0.05*smoothstep(0.4,-6.0,k)*step(-15.0,k))*arc*smoothstep(0.0,0.05,d.y);
 	}
 	COLOR=c;
 }
