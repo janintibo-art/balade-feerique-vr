@@ -1,0 +1,37 @@
+extends SceneTree
+# Traverse tout le canyon sans image : au clavier, puis avec de fausses manettes VR (brasse, corde main apres main).
+class Faux extends Joueur:
+	var o := Vector2.ZERO; var gr := [0.0, 0.0]; var mains := [Vector3(-0.2, -0.4, -0.3), Vector3(0.2, -0.4, -0.3)]
+	func stick(k: int) -> Vector2: return o if k == 0 else Vector2.ZERO
+	func grip(k: int) -> float: return gr[k]
+	func gachette(_k: int) -> float: return 0.0
+	func main_monde(k: int) -> Transform3D: return base * Transform3D(Basis(), mains[k])
+	func vibrer(_k: int, _a: float, _d: float) -> void: pass
+
+func _init() -> void: call_deferred("_go")
+func _go() -> void:
+	for n in OS.get_cmdline_user_args():
+		var cas: Array = [["clavier", false, 60.0], ["clavier 25 i/s", false, 25.0], ["manettes 72 i/s", true, 72.0], ["manettes 90 i/s", true, 90.0]][int(n)]
+		var R := Riviere.new(Biomes.tous()["canyoning"]); var j := Faux.new(); root.add_child(j); j.vr = cas[1]
+		var c := Canyon.new(); root.add_child(c); c.preparer(R, j, 6.0); var t := 0.0; var dt: float = 1.0 / float(cas[2]); var av := -1; var journal := []; var fige := 0.0; var fige_max := 0.0; var sous := 0.0; var bas := 1e9
+		while not c.arrive and t < 600.0:
+			t += dt; var s := -c.oeil.z; var but := Vector3(R.cx(s + 3.0), 0, -(s + 3.0)); var d := but - c.oeil; var cap := atan2(-d.x, -d.z)
+			if j.vr: j.cam.rotation.y = cap - c.cap
+			else: j.cap = cap
+			j.o = Vector2(0, 1); j.gr = [0.0, 0.0]
+			if j.vr and c.nage() and c.etat == Canyon.E.MARCHE and not (c.type() == "rappel" and R.chutes[c.idx][0] - s < 1.5):
+				# brasse : les mains partent devant et reviennent vers les hanches, sous l'eau
+				j.o = Vector2.ZERO; var ph := fposmod(t / 1.3, 1.0); var z := lerpf(-0.65, 0.05, ph / 0.55) if ph < 0.55 else lerpf(0.05, -0.65, (ph - 0.55) / 0.45); var y := -0.62 if ph < 0.55 else -0.25
+				var b := Basis(Vector3.UP, cap - c.cap); j.mains = [b * Vector3(-0.25, y, z), b * Vector3(0.25, y, z)]
+			elif j.vr and (c.etat == Canyon.E.RAPPEL or (c.type() == "rappel" and c.etat == Canyon.E.MARCHE)):
+				# main apres main : la main qui tient remonte pendant que l'autre redescend
+				var ph := fposmod(t / 1.0, 1.0); var h := 0 if ph < 0.5 else 1; var q := fposmod(ph * 2.0, 1.0)
+				j.gr = [1.0, 0.0] if h == 0 else [0.0, 1.0]; j.mains[h] = Vector3(-0.08 + 0.16 * h, lerpf(-0.55, 0.05, q), -0.35); j.mains[1 - h] = Vector3(0.08 - 0.16 * h, lerpf(0.05, -0.55, q), -0.35)
+			var o0 := c.oeil; c.temps = t; c.actualiser(dt)
+			if c.etat != av: journal.append("%s s=%.0f t=%.0f" % [["marche", "saut", "plongee", "accroche", "rappel", "glisse"][c.etat], -c.oeil.z, t]); av = c.etat
+			fige = fige + dt if c.oeil.distance_to(o0) < 0.0015 else 0.0; fige_max = maxf(fige_max, fige)
+			if c.sous_eau(): sous += dt
+			bas = minf(bas, c.oeil.y - R.sol(c.oeil.x, -c.oeil.z))
+		print("== ", cas[0], " : arrive=", c.arrive, " en %d min %02d s, immobile max %.1f s, sous l'eau %.1f s, oeil au plus pres du sol %.2f m" % [int(t / 60.0), int(t) % 60, fige_max, sous, bas]); print("   ", ", ".join(journal), " | fin s=%.1f" % -c.oeil.z)
+		c.free(); j.free()
+	quit()

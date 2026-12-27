@@ -1,0 +1,53 @@
+shader_type spatial;
+// COLOR : r = herbe, g = sable/humide, b = teinte, a = lumiere cuite
+uniform sampler2D bruit : repeat_enable, filter_linear_mipmap;
+uniform vec3 herbe_a : source_color = vec3(0.20,0.42,0.12);
+uniform vec3 herbe_b : source_color = vec3(0.50,0.62,0.18);
+uniform vec3 roche_a : source_color = vec3(0.30,0.28,0.30);
+uniform vec3 roche_b : source_color = vec3(0.58,0.52,0.48);
+uniform vec3 sable : source_color = vec3(0.72,0.62,0.46);
+uniform vec3 lueur : source_color = vec3(0.0);
+varying vec3 wp; varying vec3 wn;
+void vertex(){ wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; wn=normalize(mat3(MODEL_MATRIX)*NORMAL); }
+void fragment(){
+	vec3 t=texture(bruit,wp.xz*0.045).rgb;
+	vec3 t2=texture(bruit,wp.xz*0.31).rgb;
+	vec3 an=abs(wn);
+	// roche : projection sur les deux plans verticaux
+	float kx=smoothstep(0.35,0.65,an.x/(an.x+an.z+0.001));
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec3 s1=mix(texture(bruit,wp.xy*vec2(0.055,0.085)).rgb,texture(bruit,wp.zy*vec2(0.055,0.085)).rgb,kx);
+	vec3 s2=texture(bruit,vec2((wp.x+wp.z)*0.17,wp.y*0.34)).rgb;
+#else
+	vec3 s1=mix(texture(bruit,wp.xy*vec2(0.055,0.085)).rgb,texture(bruit,wp.zy*vec2(0.055,0.085)).rgb,kx);
+	vec3 s2=mix(texture(bruit,wp.xy*vec2(0.23,0.34)).rgb,texture(bruit,wp.zy*vec2(0.23,0.34)).rgb,kx);
+	vec3 s3=mix(texture(bruit,wp.xy*vec2(0.83,1.10)).rgb,texture(bruit,wp.zy*vec2(0.83,1.10)).rgb,kx);
+	float ky=smoothstep(0.42,0.78,an.y); vec3 t3=texture(bruit,wp.xz*0.90).rgb;
+	s1=mix(s1,t,ky); s2=mix(s2,t2,ky); s3=mix(s3,t3,ky);
+	s2.r=s2.r*0.68+s3.r*0.32;
+#endif
+	float strat=0.5+0.5*sin(wp.y*1.1+s1.b*9.0);
+	vec3 roche=mix(roche_a,roche_b,clamp(s1.r*0.75+strat*0.3+(s2.r-0.5)*0.9,0.0,1.0));
+	roche*=mix(0.90,1.04,smoothstep(0.0,0.25,s2.g))*mix(0.80,1.05,smoothstep(0.0,0.30,s1.g+(s2.r-0.5)*0.25));
+	vec3 herbe=mix(herbe_a,herbe_b,clamp(t.b*0.9+(t2.r-0.5)*1.1+COLOR.b*0.35-0.1,0.0,1.0));
+	herbe*=0.72+0.5*t2.r;
+	float pente=smoothstep(0.50,0.76,wn.y+(t2.r-0.5)*0.35);
+	float veg=COLOR.r*pente;
+	vec3 col=mix(roche,herbe,veg);
+	vec3 sb=sable*(0.75+0.4*t2.r);
+	col=mix(col,sb,COLOR.g*(1.0-veg*0.4)*smoothstep(0.35,0.7,wn.y));
+	// lit de la riviere et rive mouillee : plus sombre, plus frais
+	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),smoothstep(0.86,1.0,COLOR.g));
+	ALBEDO=col*mix(0.55,1.0,COLOR.a);
+	AO=mix(0.35,1.0,COLOR.a); AO_LIGHT_AFFECT=0.75;
+	ROUGHNESS=mix(0.93,0.55,COLOR.g*0.6);
+	SPECULAR=0.25;
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+	// relief fin (pente de la hauteur a l'ecran)
+	float ht=mix(s2.r*0.16+s1.r*0.20-0.03*smoothstep(0.25,0.0,s1.g),t2.r*0.05+t3.r*0.012,max(veg,COLOR.g*smoothstep(0.35,0.7,wn.y)));
+	vec3 dpx=dFdx(VERTEX), dpy=dFdy(VERTEX); vec3 r1=cross(dpy,NORMAL), r2=cross(NORMAL,dpx); float det=dot(dpx,r1);
+	vec3 gr=sign(det)*(dFdx(ht)*r1+dFdy(ht)*r2);
+	NORMAL=normalize(abs(det)*NORMAL-gr*smoothstep(70.0,12.0,length(VERTEX)));
+#endif
+	EMISSION=lueur*smoothstep(0.10,0.0,s1.g)*(1.0-veg)*0.6;
+}

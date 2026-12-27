@@ -1,0 +1,28 @@
+extends Node
+# Vrai rendu stereo (deux yeux, multivue) sans casque, avec mesure du temps d'image : -- surechantillonnage mode:s mode:s ...
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args(); var xr := XRServer.find_interface("Native mobile") as MobileVRInterface
+	xr.oversample = float(a[0]); xr.k1 = 0.0; xr.k2 = 0.0; xr.display_to_lens = 4.0; xr.display_width = 13.6; xr.iod = 6.4
+	if not xr.initialize(): print("stereo indisponible"); get_tree().quit(); return
+	var m = load("res://scenes/main.tscn").instantiate(); add_child(m); var j: Joueur = m.joueur; get_viewport().use_xr = true; j.vr = true
+	if OS.get_environment("MSAA") != "": get_viewport().msaa_3d = int(OS.get_environment("MSAA"))
+	Engine.max_fps = 0; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED); var vp := get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(vp, true)
+	while m.etat != 0: await get_tree().process_frame
+	print("taille par oeil ", xr.get_render_target_size(), " vues ", xr.get_view_count())
+	for k in range(1, a.size()):
+		var q := a[k].split(":")
+		if q[0] != "menu":
+			m._lancer(q[0]); await get_tree().process_frame
+			while m.etat != 1: await get_tree().process_frame
+			var s := float(q[1])
+			if m.bateau: m.bateau.pos = Vector3(m.monde.R.cx(s), m.monde.R.eau_y(s), -s); m.bateau.cap = atan2(-m.monde.R.dcx(s), 1.0)
+			else: m.canyon.oeil = Vector3(m.monde.R.cx(s), m.monde.R.eau_y(s) + 1.2, -s); m.canyon.s_min = s - 1.0; while m.canyon.idx < m.monde.R.chutes.size() and m.monde.R.chutes[m.canyon.idx][0] < s: m.canyon.idx += 1
+		for i in 60: await get_tree().process_frame
+		var g := 0.0; var c := 0.0; var pire := 0.0; var n := 240; var t0 := Time.get_ticks_usec()
+		for i in n:
+			await get_tree().process_frame; var gi := RenderingServer.viewport_get_measured_render_time_gpu(vp); g += gi; pire = maxf(pire, gi); c += RenderingServer.viewport_get_measured_render_time_cpu(vp) + RenderingServer.get_frame_setup_time_cpu()
+		var tot := (Time.get_ticks_usec() - t0) / 1000.0 / n
+		print("%s : GPU %.2f ms (pire %.2f), CPU rendu %.2f ms, image complete %.2f ms, tris %d, appels %d" % [a[k], g / n, pire, c / n, tot, RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME), RenderingServer.viewport_get_render_info(vp, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+		await RenderingServer.frame_post_draw
+		get_window().get_texture().get_image().save_png("res://captures/st_%s_%s.png" % ["gl" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "fp", q[0]])
+	get_tree().quit()

@@ -1,0 +1,162 @@
+name: Fabrication du jeu
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "README.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: fabrication
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.7.2"
+  VENDORS_VERSION: "5.1.0"
+
+jobs:
+  windows:
+    name: PC VR (.exe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ~/godot_dl
+          key: godot-${{ env.GODOT_VERSION }}-vendors-${{ env.VENDORS_VERSION }}-v1
+
+      - name: Téléchargement de Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: bash .github/scripts/download_godot.sh
+
+      - name: Installation de Godot
+        run: bash .github/scripts/install_godot.sh
+
+      - name: Numéro de version
+        run: bash .github/scripts/version.sh "${{ github.run_number }}"
+
+      - name: Import du projet
+        run: godot --headless --import || godot --headless --import
+
+      - name: Export Windows
+        run: |
+          mkdir -p build/windows
+          godot --headless --export-release "Windows" build/windows/BaladeFeerique_PCVR.exe
+          ls -la build/windows
+          test -f build/windows/BaladeFeerique_PCVR.exe
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: BaladeFeerique-PCVR
+          path: build/windows/BaladeFeerique_PCVR.exe
+          if-no-files-found: error
+
+  essai-windows:
+    name: Essai du .exe sous Windows
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: BaladeFeerique-PCVR
+          path: jeu
+
+      - name: Ouvrir le menu et les quatre balades
+        shell: pwsh
+        run: |
+          (Get-Item jeu/BaladeFeerique_PCVR.exe).VersionInfo | Format-List ProductName, ProductVersion, CompanyName
+          $p = Start-Process -FilePath jeu/BaladeFeerique_PCVR.exe -ArgumentList '--headless','--xr-mode','off','--','--verif' -PassThru -RedirectStandardOutput sortie.txt -RedirectStandardError erreurs.txt
+          if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Host "::error::le jeu ne s'est pas terminé" }
+          Get-Content sortie.txt, erreurs.txt | Select-Object -First 80
+          if (-not (Select-String -Path sortie.txt -Pattern 'VERIF TOUT BON' -Quiet)) { exit 1 }
+
+  quest:
+    name: Quest 2 et 3 (.apk)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v5
+        with:
+          path: ~/godot_dl
+          key: godot-${{ env.GODOT_VERSION }}-vendors-${{ env.VENDORS_VERSION }}-v1
+
+      - name: Téléchargement de Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: bash .github/scripts/download_godot.sh
+
+      - name: Installation de Godot
+        run: bash .github/scripts/install_godot.sh
+
+      - name: SDK Android
+        run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.1.0" "platform-tools" > /dev/null
+
+      - name: Gabarit Gradle et plugin OpenXR de Meta
+        run: bash .github/scripts/prepare_android.sh
+
+      - name: Numéro de version
+        run: bash .github/scripts/version.sh "${{ github.run_number }}"
+
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.BALADE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.BALADE_KEYSTORE_PASSWORD }}
+        run: bash .github/scripts/keystore.sh
+
+      - name: Import du projet
+        run: godot --headless --import || godot --headless --import
+
+      - name: Export Quest
+        run: |
+          mkdir -p build/android
+          godot --headless --export-release "Quest" build/android/BaladeFeerique_Quest.apk
+          ls -la build/android
+          test -f build/android/BaladeFeerique_Quest.apk
+
+      - name: Contrôle de l'APK
+        run: bash .github/scripts/controle_apk.sh build/android/BaladeFeerique_Quest.apk
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: BaladeFeerique-Quest
+          path: build/android/BaladeFeerique_Quest.apk
+          if-no-files-found: error
+
+  publication:
+    name: Page de téléchargement
+    needs: [windows, essai-windows, quest]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: paquets
+          merge-multiple: true
+
+      - name: Publier le .exe et le .apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="0.1.${{ github.run_number }}"
+          gh release create "v$V" paquets/BaladeFeerique_PCVR.exe paquets/BaladeFeerique_Quest.apk \
+            --target "$GITHUB_SHA" --title "Balade féerique VR $V" --notes-file docs/notes_de_version.md
