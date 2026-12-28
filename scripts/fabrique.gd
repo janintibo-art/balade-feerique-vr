@@ -359,10 +359,10 @@ func rochers() -> void:
 			if not pente_ok(q, 1.3): continue
 			q.y = minf(q.y, dessine(s, cote, t)) - e * 0.25
 			var m := k % 3
-			T[m].append(Transform3D(base_rot(e, 0.4), q)); C[m].append(Color.WHITE)
+			var vu := lerpf(0.35, 1.0, au_soleil(q.x, -q.z, q.y)); T[m].append(Transform3D(base_rot(e, 0.4), q)); C[m].append(Color(1.0, vu, vu, 1.0))   # Quest : soleil recu
 		for r in R.rochers:
 			if r.y >= s0 and r.y < s0 + 50.0:
-				T[0].append(Transform3D(Basis(Vector3.UP, r.y).scaled(Vector3(r.z, r.z * 1.35, r.z) * 1.1), Vector3(r.x, R.eau_y(r.y) - 0.35, -r.y))); C[0].append(Color.WHITE)
+				T[0].append(Transform3D(Basis(Vector3.UP, r.y).scaled(Vector3(r.z, r.z * 1.35, r.z) * 1.1), Vector3(r.x, R.eau_y(r.y) - 0.35, -r.y))); var vu := lerpf(0.35, 1.0, au_soleil(r.x, r.y, R.eau_y(r.y) + 0.5)); C[0].append(Color(1.0, vu, vu, 1.0))
 		for m in 3: multi(ms[m], T[m], C[m], "Rochers%d_%d" % [ch, m], m_sol, 0, 130)
 		s0 += 50.0; ch += 1
 
