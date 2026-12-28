@@ -141,3 +141,12 @@ void fragment(){
 	ROUGHNESS=mix(0.09,0.7,e); SPECULAR=0.6; METALLIC=0.0;
 	ALPHA=op*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2)*mix(1.0,smoothstep(0.02,0.20,COLOR.r+(m2.r-0.55)*0.55),COLOR.b); // les bords d'une chute s'effilochent
 }
+#if CURRENT_RENDERER != RENDERER_COMPATIBILITY
+// L'eclairage ordinaire de Godot, sauf que l'eclat du soleil s'eteint dans l'ombre : elle garde 15 % de lumiere (shadow_opacity, monde.gd), assez pour qu'il brille sur l'eau au fond d'un tunnel
+void light(){
+	float nl=max(dot(NORMAL,LIGHT),0.0), nv=max(dot(NORMAL,VIEW),0.0001); vec3 h=normalize(VIEW+LIGHT); float nh=clamp(dot(NORMAL,h),0.0,1.0);
+	DIFFUSE_LIGHT+=nl*ATTENUATION*LIGHT_COLOR/PI;
+	float a=ROUGHNESS*ROUGHNESS, k=a/max(1.0-nh*nh+nh*nh*a*a,0.0000001), f=mix(0.0576,0.95,pow(1.0-clamp(dot(LIGHT,h),0.0,1.0),5.0)); // 0.0576 = 0.16 x SPECULAR x SPECULAR
+	SPECULAR_LIGHT+=nl*k*k/PI*0.5/max(mix(2.0*nl*nv,nl+nv,a),0.0001)*f*LIGHT_COLOR*SPECULAR_AMOUNT*(LIGHT_IS_DIRECTIONAL?clamp((ATTENUATION-0.15)/0.85,0.0,1.0):ATTENUATION);
+}
+#endif
