@@ -545,7 +545,9 @@ func iles() -> void:
 		var bord := mi.position + Vector3(-cote * ray * 0.95, ray * 0.05, ray * 0.15); var pts := []
 		for q in 14: pts.append(bord + Vector3(-cote * 3.2 * pow(q / 13.0, 0.5), -pow(q / 13.0, 1.3) * 42.0, 0))
 		bande(pts, Vector3(0.25 * cote, 0, 1).normalized(), 2.6, 5.5, "CascadeIle%d" % k, true)
-	multi(arbre, T, C, "ArbresIles", m_feuil, 0, 0, false)
+	var T2 := []; var C2 := []   # un arbre de chaque ile a tour de role : le Quest n'en montre qu'une partie, et les dernieres iles restaient nues
+	for a in 9: for k in b.iles: T2.append(T[k * 9 + a]); C2.append(C[k * 9 + a])
+	multi(arbre, T2, C2, "ArbresIles", m_feuil, 0, 0, false)
 
 func merveilles() -> void:
 	# cristaux
