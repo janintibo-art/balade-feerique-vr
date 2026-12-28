@@ -60,21 +60,24 @@ void fragment(){
 	ciel=reflet_rive(r,u,ciel);
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	// vrais reflets : on suit le rayon reflechi dans l'image deja dessinee (arbres, falaises, arches, aurore, lune)
+	vec2 pq=mod(floor(FRAGCOORD.xy),2.0); vec4 vu=vec4(0.0); float pres=0.0;
 	if(miroir>0.5 && fr>0.045){
 		vec3 rv=normalize((VIEW_MATRIX*vec4(r,0.0)).xyz); float t=0.35, pas=0.35; vec2 uv=vec2(0.0); float ok=0.0;
-		t*=0.7+0.6*fract(52.9829189*fract(dot(FRAGCOORD.xy,vec2(0.06711056,0.00583715))));
+		// les quatre points d'un carre partent a des distances differentes : a eux quatre ils ne sautent plus un petale ou une rame
+		float dec=0.25*(pq.x*2.0+abs(pq.x-pq.y)+fract(52.9829189*fract(dot(floor(FRAGCOORD.xy*0.5),vec2(0.06711056,0.00583715)))))-0.5;
 		for(int i=0;i<20;i++){
-			vec3 q=VERTEX+rv*t; vec4 c=PROJECTION_MATRIX*vec4(q,1.0); uv=c.xy/c.w*0.5+0.5;
-			if(q.z>-0.05 || uv.x<0.0 || uv.x>1.0 || uv.y<0.0 || uv.y>1.0) break;
-			float zb=textureLod(fond_ecran,uv,0.0).r; vec4 v=INV_PROJECTION_MATRIX*vec4(uv*2.0-1.0,zb,1.0); float dz=v.z/v.w-q.z;
+			float z2=t+dec*min(pas,0.9); vec3 q=VERTEX+rv*z2; vec4 c=PROJECTION_MATRIX*vec4(q,1.0); vec2 w2=c.xy/c.w*0.5+0.5;
+			if(q.z>-0.05 || w2.x<0.0 || w2.x>1.0 || w2.y<0.0 || w2.y>1.0) break;
+			float zb=textureLod(fond_ecran,w2,0.0).r; vec4 v=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,zb,1.0); float dz=v.z/v.w-q.z;
 			if(zb>0.0 && dz>0.0 && dz<pas*1.6+0.4){
-				float a=t-pas, z2=t; // affinage
+				float a=max(z2-pas,0.0); uv=w2; // affinage
 				for(int k=0;k<4;k++){
-					float m=(a+z2)*0.5; q=VERTEX+rv*m; c=PROJECTION_MATRIX*vec4(q,1.0); vec2 w2=c.xy/c.w*0.5+0.5;
-					zb=textureLod(fond_ecran,w2,0.0).r; v=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,zb,1.0);
-					if(v.z/v.w-q.z>0.0){ z2=m; uv=w2; } else a=m;
+					float m=(a+z2)*0.5; q=VERTEX+rv*m; c=PROJECTION_MATRIX*vec4(q,1.0); w2=c.xy/c.w*0.5+0.5;
+					zb=textureLod(fond_ecran,w2,0.0).r; v=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,zb,1.0); float dm=v.z/v.w-q.z;
+					if(dm>0.0){ z2=m; uv=w2; dz=dm; } else a=m;
 				}
-				ok=1.0; break;
+				// tout pres, un rayon qui passe derriere la lanterne ou la pagaie ne les touche pas
+				if(z2>6.0 || dz<0.30+0.2*pas){ ok=1.0; pres=step(z2,6.0); break; }
 			}
 			pas*=1.32; t+=pas;
 		}
@@ -83,8 +86,13 @@ void fragment(){
 			if(rv.z<-0.02 && uv.x>0.0 && uv.x<1.0 && uv.y>0.0 && uv.y<1.0){ float zb=textureLod(fond_ecran,uv,0.0).r; vec4 v=INV_PROJECTION_MATRIX*vec4(uv*2.0-1.0,max(zb,1e-7),1.0); ok=smoothstep(60.0,140.0,-v.z/v.w); }
 		}
 		vec2 b2=smoothstep(vec2(0.0),vec2(0.10),uv)*smoothstep(vec2(0.0),vec2(0.10),1.0-uv);
-		ciel=mix(ciel,min(textureLod(ecran,uv,1.0+COLOR.g*3.0).rgb,vec3(3.0)),ok*b2.x*b2.y);
+		vu=vec4(min(textureLod(ecran,uv,1.0+COLOR.g*3.0).rgb,vec3(3.0)),1.0)*ok*b2.x*b2.y;
 	}
+	// ... et ils partagent ce qu'ils ont vu de proche ; les reflets lointains restent au point pres
+	vec4 mv=vu+dFdx(vu)*(0.5-pq.x)*dFdx(FRAGCOORD.x); mv+=dFdy(mv)*(0.5-pq.y)*dFdy(FRAGCOORD.y);
+	float mp=pres+dFdx(pres)*(0.5-pq.x)*dFdx(FRAGCOORD.x); mp+=dFdy(mp)*(0.5-pq.y)*dFdy(FRAGCOORD.y);
+	if(mp>0.01) vu=mv;
+	ciel=mix(ciel,vu.rgb/max(vu.a,0.001),min(vu.a,1.0));
 #endif
 	vec3 fond=mix(clair,profond,smoothstep(0.15,1.25,COLOR.r));
 	vec3 m1=texture(bruit,vec2(u.x*0.16,u.y*0.10-temps_eau*0.10*vr)).rgb;
