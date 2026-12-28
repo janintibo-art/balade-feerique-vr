@@ -122,10 +122,11 @@ void fragment(){
 	// eau claire : le fond se voit au travers, deplace par les rides, teinte par l'epaisseur d'eau et parcouru de lumiere
 	float reste=1.0-op;
 	if(reste>0.008){ // a 0.02, la lave du lit se coupait net la ou l'eau devient opaque
-		vec4 pf=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,max(textureLod(fond_ecran,SCREEN_UV,0.0).r,1e-6),1.0); float ep=length(VERTEX)*max(pf.z/pf.w/VERTEX.z-1.0,0.0);
+		vec4 pf=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,max(textureLod(fond_ecran,SCREEN_UV,0.0).r,1e-6),1.0); pf/=pf.w; float ep=length(VERTEX)*max(pf.z/VERTEX.z-1.0,0.0);
 		vec2 w2=SCREEN_UV;
 		if(miroir>0.5){
-			vec2 pl=clamp(wn.xz-gn.xz,vec2(-0.2),vec2(0.2))*min(ep,1.2)*0.5; vec4 c=PROJECTION_MATRIX*vec4(VERTEX+(VIEW_MATRIX*vec4(pl.x,0.0,pl.y,0.0)).xyz,1.0); w2=c.xy/c.w*0.5+0.5;
+			// le lit est deplace a sa propre distance, pas a celle de la surface : l'oeil au ras de l'eau, il sortait de l'image et s'etirait en rayures
+			vec2 pl=clamp(wn.xz-gn.xz,vec2(-0.2),vec2(0.2))*min(ep,1.2)*0.5; vec4 c=PROJECTION_MATRIX*vec4(pf.xyz+(VIEW_MATRIX*vec4(pl.x,0.0,pl.y,0.0)).xyz,1.0); w2=c.xy/c.w*0.5+0.5;
 			vec4 p2=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,max(textureLod(fond_ecran,w2,0.0).r,1e-6),1.0); if(p2.z/p2.w>VERTEX.z) w2=SCREEN_UV; // jamais la coque ni une main
 		}
 		vec3 T=pow(max(clair/max(clair.r,max(clair.g,clair.b)),0.001),vec3(min(ep,8.0)*0.45)); float tm=min(T.r,min(T.g,T.b));
