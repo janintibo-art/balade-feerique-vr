@@ -389,6 +389,7 @@ func _process(dt0: float) -> void:
 			canyon.temps = monde.temps
 			if not retenu: canyon.actualiser(dt)
 			else: canyon.patienter(dt)
+			if canyon.etat in [Canyon.E.SAUT, Canyon.E.PLONGEE, Canyon.E.TYRO] or canyon.descente > 0.3: bulle_t = minf(bulle_t, 1.0)   # consigne obeie : elle s'efface
 			if course: course.suivre(dt, joueur)
 			sons.regler("corde", 0.30 if canyon.descente > 0.3 or canyon.etat == Canyon.E.TYRO else 0.0); if course: sons.regler("vent", 0.10 + clampf(canyon.allure() * 0.035, 0.0, 0.50))
 			var g := canyon.etat == Canyon.E.GLISSE; sons.regler("rapide", 0.7 if g else 0.0)
