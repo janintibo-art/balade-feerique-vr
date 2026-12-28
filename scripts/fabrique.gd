@@ -527,6 +527,14 @@ func volcan(parent: Node3D) -> void:
 	var q := QuadMesh.new(); q.size = Vector2(760, 620); var mp := mat("panache", {"bruit": load("res://assets/bruit.png")}); mp.render_priority = -2; q.material = mp
 	var pa := MeshInstance3D.new(); pa.name = "Panache"; pa.mesh = q; pa.position = Vector3(-70, 388.0 + 306.0, -800); pa.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; parent.add_child(pa); pa.owner = racine
 
+## Portes de lumiere du mode Extreme [centre, rayon] : le decor s'ecarte d'elles.
+func anneaux() -> Array:
+	var out := []
+	if not monde.ends_with("_x"): return out
+	var co := Course.new(); co.preparer(R, Biomes.genre(monde), Color.WHITE)
+	for p in co.portes: var c: Vector3 = p.n.position; out.append(Vector4(c.x, c.y, c.z, p.r))
+	co.free(); return out
+
 ## Orgues de basalte : colonnes a six pans, serrees, qui montent en marches vers la falaise.
 func orgues() -> void:
 	if not b.has("orgues"): return
@@ -535,7 +543,7 @@ func orgues() -> void:
 		var a0 := TAU * q / 6; var a1 := TAU * (q + 1) / 6; var p0 := Vector3(cos(a0), 0, sin(a0)); var p1 := Vector3(cos(a1), 0, sin(a1)); var nn := (p0 + p1).normalized(); var cl := Color(0, 0, 0.35 + 0.3 * (q % 2), 1.0); var cb := Color(0, 0, 0.35, 0.35)
 		g.tri(o, g.p(p0 + Vector3.UP, Vector3.UP, Vector2.ZERO, Color(0.05, 0, 0.6, 1.0)), g.p(p1 + Vector3.UP, Vector3.UP, Vector2.ZERO, Color(0.05, 0, 0.6, 1.0)))
 		g.quad(g.p(p0, nn, Vector2.ZERO, cb), g.p(p1, nn, Vector2.ZERO, cb), g.p(p1 + Vector3.UP, nn, Vector2.ZERO, cl), g.p(p0 + Vector3.UP, nn, Vector2.ZERO, cl))
-	var mesh := g.maillage(); var br := FastNoiseLite.new(); br.seed = b.graine + 8; br.frequency = 0.028; var idx := 0; var s0 := 0.0
+	var portes := anneaux(); var mesh := g.maillage(); var br := FastNoiseLite.new(); br.seed = b.graine + 8; br.frequency = 0.028; var idx := 0; var s0 := 0.0
 	while s0 < R.longueur + 20.0:
 		var T := []; var C := []
 		for cote in [-1.0, 1.0]:
@@ -547,8 +555,10 @@ func orgues() -> void:
 				var libre := true
 				for q in coulees: if q[1] == cote and absf(q[0] - s) < 3.6: libre = false
 				if not libre: continue
+				var rec := 0.0   # une anse autour de chaque porte de lumiere
+				for p in portes: rec = maxf(rec, (R.ecart(p.x, -p.z) * cote + p.w - R.demi_largeur(-p.z) + 0.55) * smoothstep(4.6, 1.8, absf(s + p.z)))
 				for r in 6:
-					var t := -0.55 + r * 1.06; var q := pt(s + 0.6 * (r % 2), cote, t); var eau_ := R.eau_y(s)
+					var t := 0.45 + r * 1.06 + rec; var q := pt(s + 0.6 * (r % 2), cote, t); var eau_ := R.eau_y(s)
 					var ht := (0.9 + r * (1.5 + 2.4 * masque) + 1.3 * br.get_noise_2d(s * 9.0 + 70.0, r * 40.0 + cote * 90.0) * (1.0 + r * 0.45) + rng.randf() * 0.35) * smoothstep(-0.04, 0.16, masque)
 					var haut := maxf(q.y, eau_) + ht; var bas := minf(q.y, eau_) - 1.0
 					if ht < 0.12: continue
