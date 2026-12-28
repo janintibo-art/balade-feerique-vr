@@ -187,7 +187,7 @@ func _panneau_menu() -> void:
 		var cle: String = liste[k]; var a := deg_to_rad((k - 1.5) * 25.5); var t := Transform3D(Basis(Vector3.UP, -a), Vector3(sin(a) * rayon, -0.02, -cos(a) * rayon))
 		panneau.bouton(cle, bi[cle].titre, t, Vector2(0.98, 1.22), load("res://assets/vignettes/%s.jpg" % cle), "%s\n%s" % [bi[cle].lieu, bi[cle].ambiance])
 		if records.has(cle):
-			var re := Panneau.texte("Record  " + Course.temps(records[cle]), 0.050, METAUX[Course.medaille(cle, records[cle])]); re.position = Vector3(0, 0.53, 0.014); (panneau.boutons[-1].noeud as Node3D).add_child(re)
+			var re := Panneau.texte("Record  " + Course.temps(records[cle]), 0.050, METAUX[Course.medaille(cle, records[cle])], 0.0, 24); re.outline_modulate.a = 1.0; re.position = Vector3(0, 0.53, 0.014); (panneau.boutons[-1].noeud as Node3D).add_child(re)
 	# le choix du mode, au-dessus des cartes
 	for q in [["mode_balade", "Balade", -1.0, not ex], ["mode_extreme", "Extrême", 1.0, ex]]:
 		var n := panneau.bouton(q[0], q[1], Transform3D(Basis(Vector3.UP, -0.16 * q[2]), Vector3(0.41 * q[2], 0.755, -2.50)), Vector2(0.78, 0.17))
