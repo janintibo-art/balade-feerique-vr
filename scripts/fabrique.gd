@@ -249,10 +249,10 @@ func passage(s: float, cote: float) -> float:
 	while lim > 0.8 and maxf(R.sol(R.cx(s) + cote * (lim + 0.6) * k, s), R.sol(R.cx(s - 0.5) + cote * (lim + 0.6) * k, s - 0.5)) > R.eau_y(s) + 0.75: lim -= 0.25
 	return lim - R.demi_largeur(s) + 0.30
 
-## De combien les pointes d'un cristal depassent de son pied vers la riviere, a hauteur de joueur.
-func avance(pointes: PackedVector3Array, bs: Basis, vers: Vector3, haut: float) -> float:
+## De combien les pointes d'un cristal ou d'un rocher depassent de son pied vers la riviere, a hauteur de joueur (sous « bas », rien ne touche : c'est sous l'eau).
+func avance(pointes: PackedVector3Array, bs: Basis, vers: Vector3, haut: float, bas := -99.0) -> float:
 	var d := 0.0
-	for p in pointes: var q := bs * p; if q.y < haut: d = maxf(d, q.dot(vers))
+	for p in pointes: var q := bs * p; if q.y < haut and q.y > bas: d = maxf(d, q.dot(vers))
 	return d
 
 func pointes_de(m: ArrayMesh) -> PackedVector3Array:
@@ -347,7 +347,7 @@ func foret() -> void:
 		s0 += 50.0; ch += 1
 
 func rochers() -> void:
-	var ms := [Plantes.rocher(3), Plantes.rocher(8), Plantes.rocher(15)]
+	var ms := [Plantes.rocher(3), Plantes.rocher(8), Plantes.rocher(15)]; var po := ms.map(func(q: ArrayMesh) -> PackedVector3Array: return q.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 	var ch := 0; var s0 := -40.0
 	while s0 < R.longueur + 60.0:
 		var T := [[], [], []]; var C := [[], [], []]
@@ -359,8 +359,14 @@ func rochers() -> void:
 			var q := pt(s, cote, t)
 			if not pente_ok(q, 1.3): continue
 			q.y = minf(q.y, dessine(s, cote, t)) - e * 0.25
-			var m := k % 3
-			var vu := lerpf(0.35, 1.0, au_soleil(q.x, -q.z, q.y)); T[m].append(Transform3D(base_rot(e, 0.4), q)); C[m].append(Color(1.0, vu, vu, 1.0))   # Quest : soleil recu
+			var m := k % 3; var bs := base_rot(e, 0.4)
+			if t < 3.0 and not b.has("activites"):   # la coque longe la rive et passait a travers : le rocher recule jusqu'a la laisser passer (a pied, au canyon, l'oeil reste au-dessus)
+				var y := R.eau_y(s) - q.y; var d := avance(po[m], bs, R.tangente(s).cross(Vector3.UP).normalized() * -cote, y + 1.6, y); var ta := d + passage(s, cote)
+				if d > 0.0 and ta > t:
+					q = pt(s, cote, ta)
+					if not pente_ok(q, 1.3) or q.y > R.eau_y(s) + 0.9: continue   # au pied d'une paroi, il n'y a pas la place
+					q.y = minf(q.y, dessine(s, cote, ta)) - e * 0.25
+			var vu := lerpf(0.35, 1.0, au_soleil(q.x, -q.z, q.y)); T[m].append(Transform3D(bs, q)); C[m].append(Color(1.0, vu, vu, 1.0))   # Quest : soleil recu
 		for r in R.rochers:
 			if r.y >= s0 and r.y < s0 + 50.0:
 				T[0].append(Transform3D(Basis(Vector3.UP, r.y).scaled(Vector3(r.z, r.z * 1.35, r.z) * 1.1), Vector3(r.x, R.eau_y(r.y) - 0.35, -r.y))); var vu := lerpf(0.35, 1.0, au_soleil(r.x, r.y, R.eau_y(r.y) + 0.5)); C[0].append(Color(1.0, vu, vu, 1.0))
