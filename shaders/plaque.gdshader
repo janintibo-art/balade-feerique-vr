@@ -15,7 +15,7 @@ void fragment(){
 	float dedans=smoothstep(aa,-aa,d);
 	float l=0.006+0.004*survol; float bord=smoothstep(aa,-aa,abs(d+l)-l);
 	vec4 c=fond; c.rgb+=vec3(0.10,0.08,0.16)*survol;
-	if(avec_image>0.5){ vec3 im=texture(image,UV).rgb; float bas=smoothstep(0.52,0.88,UV.y); c=vec4(mix(im*(0.86+0.22*survol),fond.rgb*0.55,bas*0.86),1.0); }
+	if(avec_image>0.5){ vec3 im=texture(image,UV).rgb; float bas=smoothstep(0.50,0.80,UV.y); c=vec4(mix(im*(0.86+0.22*survol),fond.rgb*0.55,bas*0.93),1.0); }
 	c.rgb=mix(c.rgb,mix(lisere_a,lisere_b,UV.x)*(0.85+0.5*survol),bord);
 	ALBEDO=c.rgb; ALPHA=dedans*max(c.a,bord)*opacite;
 }
