@@ -53,15 +53,29 @@ func hg(x: float, s: float) -> float:
 	var i := int(fx); var j := int(fy); fx -= i; fy -= j
 	return lerpf(lerpf(grille[j * gw + i], grille[j * gw + i + 1], fx), lerpf(grille[(j + 1) * gw + i], grille[(j + 1) * gw + i + 1], fx), fy)
 
-func lumiere(x: float, s: float, y: float) -> float:
+func lumiere(x: float, s: float, y: float, voutes := false) -> float:
 	var d := 5.0; var l := 1.0
 	while d < 170.0:
 		var e := hg(x + soleil.x * d, s - soleil.z * d) - (y + 0.8 + soleil.y * d)
 		if e > 0.0: l = minf(l, clampf(1.0 - e / (0.10 * d + 0.6), 0, 1))
 		if l <= 0.0: break
 		d *= 1.22
+	if voutes and l > 0.0: l = minf(l, 1.0 - voute(Vector3(x, y, -s)))
 	var ao := clampf(1.0 - (maxf(hg(x + 7, s), y) + maxf(hg(x - 7, s), y) + maxf(hg(x, s + 7), y) + maxf(hg(x, s - 7), y) - 4.0 * y) / 70.0, 0.35, 1.0)
 	return (0.42 + 0.58 * l) * ao * (1.0 - 0.72 * R.tunnel(s) * (1.0 - smoothstep(6.0, 14.0, y - R.eau_y(s))))
+
+## Part du soleil cachee par les arches : le Quest n'a pas d'autre ombre pour les poser dans la gorge.
+func voute(p: Vector3) -> float:
+	var o := 0.0
+	for a: float in b.arches:
+		var fw := R.tangente(a); fw = Vector3(fw.x, 0, fw.z).normalized(); var v := soleil.dot(fw)
+		if absf(-p.z - a) > 60.0 or absf(v) < 0.05: continue
+		var lat := fw.cross(Vector3.UP); var W := R.demi_largeur(a) + 4.0; var H := 15.0 if W < 12.5 else 18.0; var q := p - Vector3(R.cx(a), R.eau_y(a) - 2.0, -a)
+		var d1 := maxf((-6.0 * signf(v) - q.dot(fw)) / v, 0.2); var d2 := (6.0 * signf(v) - q.dot(fw)) / v
+		for k in 13 if d2 > d1 else 0:
+			var u := q + soleil * lerpf(d1, d2, k / 12.0); var x := u.dot(lat); var an := atan2(maxf(u.y, 0.0) / H, x / W)
+			o = maxf(o, smoothstep(1.25, 0.85, Vector3(x - cos(an) * W, u.y - sin(an) * H, u.dot(fw) / 1.25).length() / lerpf(4.6, 1.7, sin(an))))
+	return o
 
 func lignes() -> Array:
 	var out := []; var s := -72.0
@@ -109,7 +123,7 @@ func terrain() -> void:
 				var om: float = 1.0
 				for dd in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
 					om -= 0.13 * minf(arbres_places.get(Vector2i(int(floor(q.x / 4.0)), int(floor(s2 / 4.0))) + dd, 0.0), 1.0)
-				var lu := lumiere(q.x, s2, q.y)
+				var lu := lumiere(q.x, s2, q.y, true)
 				if perso:
 					var hl := halo(q); var r: Array = rid[int(cols[i][0] > 0.0)]
 					if not r.is_empty() and t > 1.5 and t < 18.0:   # mousse : la roche verdit et s'eclaire autour des rideaux de plantes
@@ -176,7 +190,7 @@ func eau() -> void:
 				var prof := clampf((y - R.sol(x, sj)) / 2.2, 0.0, 1.0)
 				for c in R.chutes: prof = maxf(prof, 0.80 * smoothstep(c[0] - 6.5, c[0] - 0.8, sj) * (1.0 - smoothstep(c[0], c[0] + 0.5, sj)) * (1.0 - pow(minf(absf(U[i]), 1.0), 5.0)))
 				if ch > 0.0: prof = maxf(prof, 0.6 * (1.0 - smoothstep(0.7, 1.05, absf(U[i]))))
-				g.p(Vector3(x, y, -sj), Vector3(0, 1, dy).normalized(), Vector2(U[i] * w, sj), Color(prof, clampf(maxf(R.remous(sj), bouillon * 0.95), 0, 1), ch, lumiere(x, sj, y))); g.perso.append_array([rg, rd, w + 4.0, R.dcx(sj)])
+				g.p(Vector3(x, y, -sj), Vector3(0, 1, dy).normalized(), Vector2(U[i] * w, sj), Color(prof, clampf(maxf(R.remous(sj), bouillon * 0.95), 0, 1), ch, lumiere(x, sj, y, true))); g.perso.append_array([rg, rd, w + 4.0, R.dcx(sj)])
 		for j in j1 - j0:
 			for i in nc - 1:
 				var a := j * nc + i
