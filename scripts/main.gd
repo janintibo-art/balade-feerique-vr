@@ -303,7 +303,7 @@ func _finir() -> void:
 	etat = Etat.FIN; bulle.visible = false; sons.jouer("fin", null, 0.8); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if course: _finir_course(); return
 	var m := int(duree / 60.0); var t := ("%d min %02d s" % [m, int(duree) % 60]) if m > 0 else "%d s" % int(duree)
-	_petit_panneau("Belle balade !", "%d lotus éveillés sur %d\n%s au fil de l'eau" % [vie.ouverts, vie.lotus.size(), t], [["menu", "Choisir une autre balade"], ["recommencer", "Refaire cette balade"]])
+	_petit_panneau("Belle balade !", "%d lotus éveillé%s sur %d\n%s au fil de l'eau" % [vie.ouverts, "s" if vie.ouverts > 1 else "", vie.lotus.size(), t], [["menu", "Choisir une autre balade"], ["recommencer", "Refaire cette balade"]])
 
 func _finir_course() -> void:
 	var t := course.total(); var avant: float = records.get(parcours, 0.0); var record := avant <= 0.0 or t < avant
