@@ -108,6 +108,8 @@ func alleger(decor: Node) -> void:
 		if nom.begins_with("Lianes"):   # la portee compte depuis le centre du lot (40 m) : charge 30 m plus tot, il ne surgit plus d'un bloc
 			n.visibility_range_end += 30.0
 			if int(nom) >= 100: (n.material_override as ShaderMaterial).set_shader_parameter("pousse", PORTEES.Lianes[niveau])   # et chaque plante de paroi grandit a son tour
+		if nom.begins_with("Herbe") or nom.begins_with("Fleurs"):   # charge 14 m plus tot, chaque touffe pousse a son tour : un lot de 20 m surgissait d'un bloc devant le bateau
+			n.visibility_range_end = PORTEES.Herbe[niveau] + 14.0; (n.material_override as ShaderMaterial).set_shader_parameter("pousse", PORTEES.Herbe[niveau] + 3.0)
 		if n is MultiMeshInstance3D:
 			var mm: MultiMesh = n.multimesh; var part := 1.0
 			if nom.begins_with("ArbresL"): n.visibility_range_begin = PRES[niveau]; n.visibility_range_end = [240.0, 330.0, 420.0][niveau]
@@ -138,21 +140,22 @@ func materiaux_quest(decor: Node) -> void:
 
 ## Part de lumiere ambiante, de soleil, de voile du ciel et de reflet, puis teinte (rouge, vert, bleu), ajustees pour retrouver l'image du PC.
 const REGLAGES_QUEST := {
-	"kayak": {"sol": [1.75, 0.80, 0.045, 1.0], "feuillage": [1.45, 1.0, 0.15, 1.0], "eau": [0.89, 1.0, 0.13, 1.27]},
+	"kayak": {"sol": [2.15, 0.64, 0.075, 1.0, 1.04, 1.04, 0.71], "feuillage": [1.45, 1.0, 0.15, 1.0], "eau": [0.89, 1.0, 0.13, 1.27]},
 	"canoe": {"sol": [2.70, 1.0, 0.0, 1.0, 0.92, 1.49, 1.0], "feuillage": [3.0, 2.2, 0.05, 1.0, 1.12, 1.49, 1.12], "eau": [1.35, 1.0, 0.0, 1.0, 1.22, 2.70, 1.22]},
-	"rafting": {"sol": [1.82, 0.80, 0.0, 1.0], "feuillage": [2.0, 1.0, 0.0, 1.0], "eau": [1.0, 1.0, 0.05, 1.35]},
+	"rafting": {"sol": [3.05, 0.45, 0.03, 1.0, 1.19, 0.94, 0.61], "feuillage": [2.0, 1.0, 0.0, 1.0], "eau": [1.0, 1.0, 0.05, 1.35]},
 	"kayak_x": {"sol": [1.82, 1.35, 0.0, 1.0, 1.26, 1.0, 1.0], "feuillage": [1.35, 0.74, 0.15, 1.0], "eau": [2.46, 0.55, 0.0, 1.0]},
 	"canoe_x": {"sol": [2.46, 1.0, 0.05, 1.0, 1.0, 1.25, 0.82], "feuillage": [3.0, 1.07, 0.0, 1.0, 1.22, 1.22, 0.82], "eau": [2.46, 1.0, 0.0, 1.98, 1.12, 1.0, 0.67]},
 	"rafting_x": {"sol": [2.15, 0.72, 0.0, 1.0, 1.12, 1.06, 1.0], "feuillage": [1.0, 2.0, 0.05, 1.0, 0.82, 1.0, 1.0], "eau": [1.24, 1.26, 0.0, 1.82]},
 	"canyoning_x": {"sol": [1.43, 1.16, 0.147, 1.0, 1.22, 1.09, 0.92], "feuillage": [2.46, 1.35, 0.05, 1.0, 1.0, 1.22, 1.0], "eau": [1.25, 1.0, 0.0, 0.74, 1.0, 1.49, 1.0]},
-	"canyoning": {"sol": [1.60, 0.82, 0.04, 1.0], "feuillage": [1.97, 1.0, 0.08, 1.0], "eau": [1.31, 1.0, 0.0, 1.35]},
+	"canyoning": {"sol": [1.97, 0.80, 0.04, 1.0, 1.07, 1.0, 0.86], "feuillage": [1.97, 1.0, 0.08, 1.0], "eau": [1.31, 1.0, 0.0, 1.35]},
 }
 func regler_quest(fam: String, r: Array) -> void:
 	var cs: Color = (b.soleil_c as Color).srgb_to_linear() * float(b.soleil_e) * float(r[1]); var ca: Color = (b.ambiante as Color).srgb_to_linear() * float(b.ambiante_e)
-	if r.size() > 4: var te := Color(r[4], r[5], r[6]); cs *= te; ca *= te
+	var ecume := Vector3.ONE   # l'ecume et les chutes gardent leur blanc : la teinte n'est que pour l'eau
+	if r.size() > 4: var te := Color(r[4], r[5], r[6]); cs *= te; ca *= te; ecume = Vector3(1.0 / te.r, 1.0 / te.g, 1.0 / te.b) * (0.30 * te.r + 0.59 * te.g + 0.11 * te.b)
 	for m in _quest.get(fam, []):
 		m.set_shader_parameter("q_soleil", Vector3(cs.r, cs.g, cs.b)); m.set_shader_parameter("q_amb", Vector3(ca.r, ca.g, ca.b) * float(r[0]))
-		m.set_shader_parameter("q_voile", Vector3(ca.r, ca.g, ca.b) * float(r[2])); m.set_shader_parameter("q_reflet", float(r[3]))
+		m.set_shader_parameter("q_voile", Vector3(ca.r, ca.g, ca.b) * float(r[2])); m.set_shader_parameter("q_reflet", float(r[3])); m.set_shader_parameter("q_ecume", ecume)
 
 ## Sur PC, on mesure le temps de la carte graphique et l'on choisit la finesse d'image qui tient la cadence du casque.
 ## Chaque ligne : echelle de l'image, lissage des bords, vrais reflets, lueur, puis le cout mesure par rapport a la premiere.
