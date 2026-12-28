@@ -114,11 +114,27 @@ void fragment(){
 	ALBEDO=mix(base*(1.0-fr)*0.62,blanc,e);
 #endif
 	EMISSION=(ciel*fr*0.80)*(1.0-e)+lueur*(0.25+caus*1.4)*(1.0-e)+lueur*e*0.5;
+	float op=clamp(mix(0.26,0.95,smoothstep(0.04,0.60,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	EMISSION+=base*0.42*jour*(1.0-e);
 #else
-	EMISSION+=base*0.30*jour*(1.0-fr)*(1.0-e);
+	EMISSION*=op; op=clamp(mix(0.08,0.95,smoothstep(0.08,0.66,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0); EMISSION+=base*0.30*jour*(1.0-fr)*(1.0-e)*op; ALBEDO*=op;
+	// eau claire : le fond se voit au travers, deplace par les rides, teinte par l'epaisseur d'eau et parcouru de lumiere
+	float reste=1.0-op;
+	if(reste>0.02){
+		vec4 pf=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,max(textureLod(fond_ecran,SCREEN_UV,0.0).r,1e-6),1.0); float ep=length(VERTEX)*max(pf.z/pf.w/VERTEX.z-1.0,0.0);
+		vec2 w2=SCREEN_UV;
+		if(miroir>0.5){
+			vec2 pl=clamp(wn.xz-gn.xz,vec2(-0.2),vec2(0.2))*min(ep,1.2)*0.5; vec4 c=PROJECTION_MATRIX*vec4(VERTEX+(VIEW_MATRIX*vec4(pl.x,0.0,pl.y,0.0)).xyz,1.0); w2=c.xy/c.w*0.5+0.5;
+			vec4 p2=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,max(textureLod(fond_ecran,w2,0.0).r,1e-6),1.0); if(p2.z/p2.w>VERTEX.z) w2=SCREEN_UV; // jamais la coque ni une main
+		}
+		vec3 T=pow(max(clair/max(clair.r,max(clair.g,clair.b)),0.001),vec3(min(ep,8.0)*0.45)); float tm=min(T.r,min(T.g,T.b));
+		float c2=pow(1.0-0.5*(texture(bruit,u*0.17+n*0.10+vec2(0.0,-temps_eau*0.02)).g+texture(bruit,u*0.23-n*0.08+vec2(0.37+temps_eau*0.013,-temps_eau*0.011)).g),7.0);
+		vec3 vu2=textureLod(ecran,w2,0.0).rgb*T*(0.90+1.4*c2*smoothstep(0.03,0.15,COLOR.r));
+		EMISSION+=(vu2-textureLod(ecran,SCREEN_UV,0.0).rgb*tm)*reste; op=1.0-tm*reste;
+	}
+	ALBEDO/=op; EMISSION/=op;
 #endif
 	ROUGHNESS=mix(0.09,0.7,e); SPECULAR=0.6; METALLIC=0.0;
-	ALPHA=clamp(mix(0.26,0.95,smoothstep(0.04,0.60,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0)*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2)*mix(1.0,smoothstep(0.02,0.20,COLOR.r+(m2.r-0.55)*0.55),COLOR.b); // les bords d'une chute s'effilochent
+	ALPHA=op*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2)*mix(1.0,smoothstep(0.02,0.20,COLOR.r+(m2.r-0.55)*0.55),COLOR.b); // les bords d'une chute s'effilochent
 }

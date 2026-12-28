@@ -44,7 +44,18 @@ void fragment(){
 	vec3 sb=sable*(0.75+0.4*t2.r);
 	col=mix(col,sb,COLOR.g*(1.0-veg*0.4)*smoothstep(0.35,0.7,wn.y));
 	// lit de la riviere et rive mouillee : plus sombre, plus frais
-	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),smoothstep(0.86,1.0,COLOR.g));
+	float lit=smoothstep(0.86,1.0,COLOR.g);
+	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),lit); lit*=smoothstep(0.60,0.85,wn.y);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	lit*=0.5; // ce rendu durcit les contrastes
+#endif
+	if(lit>0.0){ // galets dans du gravier, aux teintes de pierre et de sable du pays ; ils s'espacent sur la berge
+		vec3 ga=texture(bruit,wp.xz*0.95+(t2.rb-0.5)*0.07).rgb, gb=texture(bruit,wp.xz*0.36+(t2.br-0.5)*0.10+0.4).rgb;
+		float gros=smoothstep(0.13,0.24,gb.g+(ga.r-0.5)*0.10)*smoothstep(0.35,0.50,(t.b+t2.b)*0.5);
+		vec3 galet=mix(mix(roche_a,sable,0.30),mix(roche_b,sable,0.5),clamp(mix(ga.r*0.9+gb.r*0.5-0.25,gb.b*1.5+ga.r*0.4-0.55,gros),0.0,1.0));
+		galet*=mix(mix(0.42,0.86,smoothstep(0.02,0.30,ga.g)),mix(0.60,1.05,smoothstep(0.13,0.50,gb.g)),gros);
+		col=mix(col,galet,lit*mix(0.60,1.0,smoothstep(0.95,1.0,COLOR.g))*smoothstep(0.62,0.97,COLOR.g+(t2.r-0.5)*0.9));
+	}
 	ALBEDO=col*mix(0.55,1.0,COLOR.a);
 	AO=mix(0.35,1.0,COLOR.a); AO_LIGHT_AFFECT=0.75;
 	ROUGHNESS=mix(0.93,0.55,COLOR.g*0.6);
