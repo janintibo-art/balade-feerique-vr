@@ -561,6 +561,7 @@ func merveilles() -> void:
 			# hors des chutes et du passage ; le pied suit le sol au bord d'une marche
 			if ds != 0.0: p = pied(ds - p.z, cote, absf(R.ecart(p.x, -p.z)) - R.demi_largeur(-p.z))
 			var sp := -p.z; p += lat * maxf(avance(po, bs, -lat, R.eau_y(sp) + 2.7 - p.y) + passage(sp, cote) - (absf(R.ecart(p.x, sp)) - R.demi_largeur(sp)), 0.0)
+			if R.chutes.any(func(c): return c[2] < 6.0 and sp > c[0] - 1.5 and sp < c[0] + c[2] + 1.0): continue   # il pendrait dans la nappe de la chute
 			p.y = minf(p.y, R.sol(p.x, sp)) - 0.15; T.append(Transform3D(bs, p)); C.append(col)
 	paquets(cm, T, C, "Cristaux", 140)
 	T = []; C = []
