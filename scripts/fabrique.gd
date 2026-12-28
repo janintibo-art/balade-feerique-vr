@@ -114,7 +114,7 @@ func terrain() -> void:
 	for j0 in range(0, L.size() - 1, pas):
 		var g := Geo.new(); var j1 := mini(j0 + pas, L.size() - 1)
 		for j in range(j0, j1 + 1):
-			var rid := [rideau(L[j], -1.0), rideau(L[j], 1.0)] if b.has("murs") else [[], []]
+			var rid := [rideau(L[j], -1.0), rideau(L[j], 1.0)] if b.has("murs") else [[], []]; var ref := [reflet(L[j], -1.0), reflet(L[j], 1.0)]
 			for i in nc:
 				var q := P[j * nc + i]; var t: float = absf(cols[i][1])
 				var s2 := -q.z
@@ -128,6 +128,7 @@ func terrain() -> void:
 					var hl := halo(q); var r: Array = rid[int(cols[i][0] > 0.0)]
 					if not r.is_empty() and t > 1.5 and t < 18.0:   # mousse : la roche verdit et s'eclaire autour des rideaux de plantes
 						var h: float = q.y - r[3]; hl += (b.murs.mousse as Vector3) * float(r[0]) * smoothstep(r[2] - 5.0, r[2] + 1.0, h) * (1.0 - smoothstep(r[1], r[1] + 5.0, h)) * (1.0 - lu) * (1.0 - smoothstep(0.6, 0.9, N[j * nc + i].y))
+					if t > 0.3: hl += (ref[int(cols[i][0] > 0.0)] as Vector3) * (1.0 - lu) * (1.0 - smoothstep(15.0, 40.0, q.y - R.eau_y(s2))) * (1.0 - 0.6 * smoothstep(0.6, 0.9, N[j * nc + i].y))
 					g.perso.append_array([hl.x, hl.y, hl.z, 0.0])
 				g.p(q, N[j * nc + i], Vector2.ZERO, Color(1.0 - sab * 0.85, sab, clampf(0.5 + R.na.get_noise_2d(q.x * 3.0, s2 * 3.0), 0, 1), lu * maxf(om, 0.5)))
 		var lit := Geo.new(); lit.perso = g.perso; lit.v = g.v; lit.n = g.n; lit.u = g.u; lit.c = g.c; var bas := exts.size() + 1
@@ -781,6 +782,14 @@ func rideau(s: float, cote: float) -> Array:
 	for a in b.arches: luxe *= smoothstep(6.0, 10.0, absf(s - a))
 	var haut := minf(bord, 15.0 + 22.0 * voiles.get_noise_2d(s * 2.6 + 900.0, cote * 400.0))
 	return [luxe, haut, maxf(haut - (2.0 + 15.0 * luxe) * (0.75 + 0.9 * voiles.get_noise_2d(s * 11.0, cote * 400.0 + 70.0)), 3.0), ye, bord, ombre]
+
+## Lumiere que la paroi au soleil renvoie sur celle d'en face : la gorge a l'ombre prend une teinte chaude au lieu d'etre noire.
+func reflet(s: float, cote: float) -> Vector3:
+	var g := smoothstep(0.2, 0.6, R.gorge(s)) * (1.0 - R.tunnel(s)) if b.has("murs") and b.murs.has("reflet") else 0.0; var f := 0.0
+	for ds: float in [-18.0, -9.0, 0.0, 9.0, 18.0] if g > 0.0 else []:
+		var m := paroi(coupe(s + ds, -cote), R.eau_y(s + ds) + 9.0)
+		if m != Vector3.INF: f += maxf(soleil.dot(R.tangente(s + ds).cross(Vector3.UP).normalized() * cote), 0.0) * lumiere(m.x, s + ds, m.y) * 0.3
+	return b.murs.reflet * (0.3 + 0.7 * minf(f, 1.0)) * g if g > 0.0 else Vector3.ZERO
 
 ## Jardins suspendus : des rideaux de feuillage tombent du bord des falaises, avec des fougeres dans les fissures et des grappes de fleurs.
 ## b.murs = {feuilles, fougeres, fleurs : gammes de couleurs ; mousse : teinte donnee a la roche ; lueurs : [feuilles, fleurs] ; dense, fleuri : quantites ; glace : stalactites au lieu des feuilles}
