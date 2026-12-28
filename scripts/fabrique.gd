@@ -8,6 +8,7 @@ var m_sol: ShaderMaterial; var m_feuil: ShaderMaterial; var m_lum: ShaderMateria
 var arbres_places := {}  # ombres douces au sol
 var lueurs := {}         # tranche de riviere -> halos poses sur la roche [position, couleur, rayon]
 var coulees := []        # cascades et laves deja posees [s, cote, largeur]
+var passages := []       # portes de lumiere : centre et rayon
 var joyaux := []         # grands cristaux a poser : maillage, puis tirages
 var trame := []          # terrain dessine : lignes, points, colonnes
 var voiles := FastNoiseLite.new()   # rideaux de plantes sur les parois
@@ -255,6 +256,26 @@ func degage(s: float, cote: float, large: float) -> float:
 		for a in b.arches: if absf(x - a) < 5.6 + large: ok = false
 		if ok: return x
 	return s
+
+## Largeur de rive libre entre la limite du passage et la paroi : la place qu'un grand cristal a pour se montrer.
+func largeur_rive(s: float, cote: float) -> float:
+	var m := 2.4
+	for d: float in [-0.8, 0.0, 0.8]:
+		var t0 := passage(s + d, cote); var l := 0.0
+		while l < m and pt(s + d, cote, t0 + l).y < R.eau_y(s + d) + 1.0: l += 0.2
+		m = l
+	return m
+
+## Un grand cristal cherche la rive la plus large a quelques metres de la : contre une paroi a pic, la roche l'avalerait.
+func abri(s: float, cote: float, large: float, loin: float) -> float:
+	var x0 := degage(s, cote, large); var r := x0; var mieux := -99.0
+	if passages.is_empty(): passages = anneaux()
+	for k in int(loin * 4.0) + 1:
+		var x := x0 + 0.5 * ((k + 1) / 2) * (1.0 if k % 2 == 0 else -1.0); var n := largeur_rive(x, cote) - 0.06 * absf(x - x0)
+		if n < mieux + 0.15 or degage(x, cote, large) != x or R.chutes.any(func(c): return x > c[0] - 3.0 and x < c[0] + c[2] + 2.0): continue
+		if passages.any(func(p: Vector4): return absf(x + p.z) < large + 0.5 and R.ecart(p.x, -p.z) * cote + p.w > R.demi_largeur(-p.z) - 0.4): continue   # une porte de lumiere deborde sur cette rive
+		mieux = n; r = x
+	return r
 
 func pente_ok(q: Vector3, mx: float) -> bool:
 	var dx := R.sol(q.x + 0.7, -q.z) - R.sol(q.x - 0.7, -q.z); var dz := R.sol(q.x, -q.z + 0.7) - R.sol(q.x, -q.z - 0.7)
@@ -719,28 +740,36 @@ func gemmes() -> void:
 		var cote := -1.0 if k % 2 == 0 else 1.0; var libre := true
 		for c in R.chutes: if s > c[0] - 3.0 and s < c[0] + c[2] + 2.0: libre = false
 		if libre:
-			var ds := degage(s, cote, 1.6) - s; var col: Color = cc[r2.randi() % cc.size()]; var cl := col.srgb_to_linear(); col.a = 0.0; var n := 2 + r2.randi() % 3; var t0 := r2.randf_range(0.5, 2.2)
+			var ds := abri(s, cote, 1.6, 7.0) - s; var col: Color = cc[r2.randi() % cc.size()]; var cl := col.srgb_to_linear(); col.a = 0.0; var n := 2 + r2.randi() % 3; var t0 := r2.randf_range(0.5, 2.2)
 			for a in n:
 				var e := lerpf(gm[1], gm[2], pow(r2.randf(), 1.3)) * (1.0 if a == 0 else 0.62); var s1 := s + ds + r2.randfn() * 1.3 * (1 if a else 0); var t := t0 + r2.randfn() * 0.8 * (1 if a else 0); var q := pied(s1, cote, t); var lat := R.tangente(s).cross(Vector3.UP).normalized() * cote
-				var pen := r2.randf_range(-0.10, 0.42) * -cote; joyaux[1].append([s1, cote, t, e, pen, r2.randf() * TAU, col])
+				var pen := r2.randf_range(-0.10, 0.42) * -cote; joyaux[1].append([s1, cote, t, e, pen, r2.randf() * TAU, col, s + ds])
 				if a == 0: eclairer(q + Vector3.UP * e * 0.45 - lat * 0.6, Vector3(cl.r, cl.g, cl.b) * float(gm[3]), 4.5 + e * 1.15)
 		s += float(gm[0]) * r2.randf_range(0.7, 1.3); k += 1
 
 ## Une fois les chutes connues : chaque cristal se range a cote d'elles et penche ses pointes le long de la rive, pas au-dessus du passage.
 func poser_gemmes() -> void:
 	if joyaux.is_empty(): return
-	var po := pointes_de(joyaux[0]); var T := []; var C := []
+	var po := pointes_de(joyaux[0]); var T := []; var C := []; var c := -99.0; var ds := 0.0; var ft := 1.0
 	for x: Array in joyaux[1]:
-		var cote: float = x[1]; var e: float = x[3]; var s := degage(x[0], cote, 0.35 * e + 0.3); var q := pied(s, cote, x[2]); var tg := R.tangente(s); var lat := tg.cross(Vector3.UP).normalized() * cote
-		var bs := Basis(); var av := 99.0; var haut := R.eau_y(s) + 2.7 - q.y
+		var cote: float = x[1]; var e: float = x[3]
+		if x[7] != c: c = x[7]; ft = 1.0; ds = 0.0 if degage(c, cote, 1.6) == c else abri(c, cote, 1.6, 16.0) - c   # toute la touffe quitte la chute
+		var s := abri(x[0] + ds, cote, 0.35 * e + 0.3, 1.5); var q := pied(s, cote, x[2]); var tg := R.tangente(s); var lat := tg.cross(Vector3.UP).normalized() * cote
+		var bs := Basis(); var av := 99.0; var haut := R.eau_y(s) + 2.7 - q.y; var r := largeur_rive(s, cote)
 		for k in 36: # douze orientations, puis de moins en moins penche
 			var bk := (Basis(tg, float(x[4]) * (1.0 - 0.5 * (k / 12))) * Basis(Vector3.UP, float(x[5]) + k * TAU / 12.0)).scaled_local(Vector3(e, e, e)); var d := avance(po, bk, -lat, haut)
 			if d < av - 0.05: av = d; bs = bk
-		var rec := av + passage(s, cote) - (absf(R.ecart(q.x, s)) - R.demi_largeur(s))
-		if rec > 1.8: var f := clampf(1.0 - (rec - 1.8) / av, 0.6, 1.0); rec -= av * (1.0 - f); e *= f; bs = bs.scaled(Vector3(f, f, f))   # trop gros pour cette rive
-		q += lat * clampf(rec, 0.35, 1.9) - Vector3(0, e * 0.16, 0); var trop := 0.0   # la rive n'est pas droite : mesure exacte, pointe par pointe
-		for p in po: var w := q + bs * p; if w.y < R.eau_y(-w.z) + 2.7: trop = maxf(trop, passage(-w.z, cote) - (absf(R.ecart(w.x, -w.z)) - R.demi_largeur(-w.z)))
-		T.append(Transform3D(bs, q + lat * minf(trop, 1.2))); C.append(x[6])
+			if av < 0.5 * r: break   # sur une rive large il garde l'allure tiree au sort
+		var f := minf(clampf((r + 0.1) / (av + 0.08 * e), 0.4, 1.0), ft); ft = f; av *= f; e *= f; bs = bs.scaled(Vector3(f, f, f))   # trop gros pour cette rive : toute la touffe rapetisse, plutot qu'avalee par la roche
+		var bord := passage(s, cote); var d0 := absf(R.ecart(q.x, s)) - R.demi_largeur(s)
+		q += lat * (clampf(d0 + 0.35, bord + av, bord + maxf(av, r - 0.1 * e)) - d0) - Vector3(0, e * 0.16, 0)
+		for k in 3: # la rive n'est pas droite : mesure exacte le long de chaque arete
+			var trop := 0.0
+			for i in (po.size() - 1) * 12:
+				var w := q + bs * po[i / 12].lerp(po[i / 12 + 1], (i % 12) / 12.0); var dw := absf(R.ecart(w.x, -w.z)) - R.demi_largeur(-w.z)
+				if dw < 0.7 and w.y < R.eau_y(-w.z) + 2.7: trop = maxf(trop, passage(-w.z, cote) - dw)
+			q += lat * minf(trop, 0.8)
+		T.append(Transform3D(bs, q)); C.append(x[6])
 	paquets(joyaux[0], T, C, "Gemmes", 220)
 
 ## Arcs-en-ciel au pied des chutes. b.arcs = [[s, rayon], ...]
