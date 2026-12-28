@@ -29,7 +29,8 @@ void fragment(){
 		vec3 bande=mix(mix(roche_a*1.05,roche_b*vec3(0.98,0.86,0.80),smoothstep(0.34,0.52,bb.x)),vec3(0.95,0.80,0.62)*roche_b.r,smoothstep(0.58,0.68,bb.x));
 		roche=mix(roche,bande*0.93*(0.78+0.44*s2.r),strates*(1.0-0.75*smoothstep(0.45,0.8,l.a)));
 	}
-	roche*=mix(0.88,1.05,smoothstep(0.0,0.25,s2.g))*mix(0.78,1.06,smoothstep(0.0,0.30,s1.g+(s2.r-0.5)*0.25));
+	// le bruit rompt le bord des cellules : sinon, de pres, la roche montre un filet regulier
+	roche*=mix(0.88,1.05,smoothstep(-0.04,0.30,s2.g+(s2.r-0.5)*0.70))*mix(0.78,1.06,smoothstep(0.0,0.30,s1.g+(s2.r-0.5)*0.25));
 	vec3 herbe=mix(herbe_a,herbe_b,clamp((t2.r-0.5)*1.1+COLOR.b*0.8,0.0,1.0))*(0.72+0.5*t2.r);
 	float veg=COLOR.r*smoothstep(0.50,0.76,l.a+(t2.r-0.5)*0.35);
 	vec3 col=mix(roche,herbe,veg);
