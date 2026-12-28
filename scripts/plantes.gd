@@ -78,10 +78,12 @@ static func fleur(rng: RandomNumberGenerator) -> ArrayMesh:
 ## Plantes de paroi : x le long du mur, y vers le haut, z vers le vide.
 ## Coussin de feuilles bombe (il se voit aussi de biais, en longeant le mur), d'ou pendent des rameaux.
 static func lierre(rng: RandomNumberGenerator) -> ArrayMesh:
-	var g := Geo.new()
-	for k in 7:
-		var a := TAU * k / 6.0 + rng.randf_range(-0.25, 0.25); var r := 0.0 if k == 6 else rng.randf_range(0.52, 0.80); var pos := Vector3(cos(a) * r, sin(a) * r, 0.46 - 0.36 * r + rng.randf_range(-0.04, 0.04))
-		_feuilles(g, rng, pos, Vector3(cos(a) * r * 1.35, sin(a) * r * 0.7 + 0.12, 0.62), rng.randf_range(0.48, 0.64), 0.94 - 0.34 * r + 0.20 * sin(a) * r, 0.3)
+	var g := Geo.new(); var coeur := RandomNumberGenerator.new(); coeur.seed = 7   # tirages a part : les plantes deja posees ne changent pas de place
+	for k in 7:   # tournees vers la riviere : couchees vers le ciel ou de cote, elles ne montraient que leur tranche
+		var a := TAU * k / 6.0 + rng.randf_range(-0.25, 0.25); var r := 0.0 if k == 6 else rng.randf_range(0.52, 0.80); var pos := Vector3(cos(a) * r, sin(a) * r, 0.40 - 0.31 * r + rng.randf_range(-0.04, 0.04))
+		_feuilles(g, rng, pos, Vector3(cos(a) * r * 0.95, sin(a) * r * 0.20 + 0.04, 0.62), rng.randf_range(0.48, 0.64), 0.94 - 0.34 * r + 0.20 * sin(a) * r, 0.3)
+	for p: Vector3 in [Vector3(-0.26, 0.14, 0.13), Vector3(0.30, -0.06, 0.13), Vector3(-0.10, -0.52, 0.24)]:   # le coeur sombre, contre la roche : sans lui la touffe dessine un fer a cheval
+		_feuilles(g, coeur, p, Vector3(p.x * 1.2, 0.08, 0.9), 0.52 if p.y < -0.3 else 0.62, 0.74 if p.y < -0.3 else 0.54, 0.3)
 	for k in 4:
 		var x := lerpf(-0.80, 0.80, k / 3.0) + rng.randf_range(-0.16, 0.16); var y := rng.randf_range(-0.85, -0.35); var e := rng.randf_range(0.30, 0.42)
 		for i in 3:
