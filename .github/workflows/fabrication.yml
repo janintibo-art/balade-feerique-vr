@@ -17,6 +17,7 @@ permissions:
   contents: read
 
 env:
+  # après un changement de numéro, refaire docs/licences.txt : voir .github/scripts/licences.gd
   GODOT_VERSION: "4.7.2"
   VENDORS_VERSION: "5.1.0"
 
@@ -166,11 +167,11 @@ jobs:
           pattern: BaladeFeerique-*   # sans les journaux et les photos du casque virtuel
           merge-multiple: true
 
-      - name: Publier le .exe et le .apk
+      - name: Publier le .exe, le .apk et les licences
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash .github/scripts/version.sh "${{ github.run_number }}"
           V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
-          gh release create "v$V" paquets/BaladeFeerique_PCVR.exe paquets/BaladeFeerique_Quest.apk \
+          gh release create "v$V" paquets/BaladeFeerique_PCVR.exe paquets/BaladeFeerique_Quest.apk docs/licences.txt \
             --target "$GITHUB_SHA" --title "Balade féerique VR $V" --notes-file docs/notes_de_version.md
