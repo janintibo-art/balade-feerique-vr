@@ -4,7 +4,7 @@ var R: Riviere; var b: Dictionary; var racine: Node3D; var monde := ""
 var rng := RandomNumberGenerator.new()
 var soleil: Vector3
 var gx0 := 0.0; var gw := 0; var gh := 0; var gpas := 4.0; var grille := PackedFloat32Array()
-var m_sol: ShaderMaterial; var m_feuil: ShaderMaterial; var m_lum: ShaderMaterial; var m_casc: ShaderMaterial; var m_eau: ShaderMaterial; var m_lave: ShaderMaterial
+var m_sol: ShaderMaterial; var m_feuil: ShaderMaterial; var m_herbe: ShaderMaterial; var m_lum: ShaderMaterial; var m_casc: ShaderMaterial; var m_eau: ShaderMaterial; var m_lave: ShaderMaterial
 var arbres_places := {}  # ombres douces au sol
 var lueurs := {}         # tranche de riviere -> halos poses sur la roche [position, couleur, rayon]
 var coulees := []        # cascades et laves deja posees [s, cote, largeur]
@@ -28,7 +28,8 @@ func construire(cle: String) -> Node3D:
 	var bs := Basis.from_euler(Vector3(deg_to_rad(b.soleil.x), deg_to_rad(b.soleil.y), 0)); soleil = bs.z.normalized()
 	var br := load("res://assets/bruit.png")
 	var ps: Dictionary = b.sol.duplicate(); ps["bruit"] = br; m_sol = mat("sol", ps)
-	m_feuil = mat("feuillage", {"atlas": load("res://assets/feuillage.png"), "lueur": b.get("feuille_lueur", 0.0), "jour": 0.40 if b.get("nuit", false) else 1.0, "givre": b.get("givre", 0.0)})
+	var pf := {"atlas": load("res://assets/feuillage.png"), "lueur": b.get("feuille_lueur", 0.0), "jour": 0.40 if b.get("nuit", false) else 1.0, "givre": b.get("givre", 0.0)}; m_feuil = mat("feuillage", pf)
+	pf["pousse"] = 52.0; m_herbe = mat("feuillage", pf)   # un lot d'herbe de 20 m surgissait d'un bloc : charge de plus loin, il pousse touffe par touffe
 	m_lum = mat("lumineux", {"force": b.get("eclat", 0.75)}); m_casc = mat("cascade", {"bruit": br, "lueur": 0.12 if b.get("nuit", false) else 0.05, "teinte": b.eau.clair.lerp(Color.WHITE, 0.6)})
 	var pe: Dictionary = b.eau.duplicate(); pe["bruit"] = br; pe["nrm"] = load("res://assets/eau.png"); pe["vitesse"] = clampf(b.courant, 0.8, 2.6); pe["jour"] = 0.5 if b.get("nuit", false) else 1.0; pe["houle"] = R.houle; m_eau = mat("eau", pe); m_lave = mat("lave", {"bruit": br})
 	voiles.seed = b.graine + 12; voiles.frequency = 0.05
@@ -382,8 +383,8 @@ func tapis() -> void:
 				for k in 14:
 					var fs := cs + rng.randfn() * 1.1; var ft := maxf(1.0, ct + rng.randfn() * 1.1); var q := pt(fs, cote, ft); q.y = dessine(fs, cote, ft)
 					if pente_ok(q, 0.9): Tf.append(Transform3D(base_rot(rng.randf_range(0.8, 1.5)), q)); Cf.append(teinte(col, 0.05))
-			multi(h, T, C, "Herbe%d_%d" % [ch, int(cote)], m_feuil, 0, 48, false)
-			multi(f, Tf, Cf, "Fleurs%d_%d" % [ch, int(cote)], m_feuil, 0, 48, false)
+			multi(h, T, C, "Herbe%d_%d" % [ch, int(cote)], m_herbe, 0, 64, false)
+			multi(f, Tf, Cf, "Fleurs%d_%d" % [ch, int(cote)], m_herbe, 0, 64, false)
 		s0 += 20.0; ch += 1
 
 func bande(pts: Array, lat: Vector3, w0: float, w1: float, nom: String, fondu := false, matiere: Material = null, greve := 0.0) -> void:
