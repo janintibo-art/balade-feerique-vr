@@ -25,7 +25,9 @@ void vertex(){
 	bords=CUSTOM0;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; gn=normalize(mat3(MODEL_MATRIX)*NORMAL); if(gn.y<0.0) gn=-gn;
 	float a=0.03+houle*COLOR.g*(1.0-COLOR.b); float s=-wp.z;
-	float o=sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7); crete=o*0.3125+0.5; VERTEX.y+=a*o*smoothstep(0.0,0.25,COLOR.r)+0.15*sin(wp.x*1.9+2.0*sin(wp.x*0.7))*COLOR.b*(1.0-COLOR.g);
+	float o=sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7); crete=o*0.3125+0.5;
+	// pres des rives, un creux s'arrete 10 cm au-dessus du lit : plus bas, le fond percait la vague
+	VERTEX.y+=max(a*o*smoothstep(0.0,0.25,COLOR.r),-max(COLOR.r*2.2-0.10,0.0))+0.15*sin(wp.x*1.9+2.0*sin(wp.x*0.7))*COLOR.b*(1.0-COLOR.g);
 }
 void fragment(){
 	float vr=vitesse*2.3; vec2 u=UV;
