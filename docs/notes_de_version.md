@@ -10,16 +10,16 @@
 - Les paysages sont plus riches : jardins suspendus sur les parois des gorges, stalactites de glace, cascades qui jaillissent des falaises. Près des rives, l'eau est claire et laisse voir les galets.
 - L'eau vive est redessinée : crêtes blanches, dentelle d'écume, grandes chutes et brume à leur pied. Sur PC, les arbres, les falaises et l'aurore s'y reflètent.
 - Les bateaux, les pagaies et les gants sont redessinés : branches de cerisier sur le kayak, lames de cèdre pour le canoë, lotus peint sur le raft.
-- Les bateaux tournent mieux et suivent les vagues de plus près. Les pales du kayak entrent droites dans l'eau, le raft ne reste plus coincé contre un rocher et les coques ne traversent plus les falaises des rives.
+- Les bateaux tournent mieux et suivent les vagues de plus près. Les pales du kayak entrent droites dans l'eau, le raft ne reste plus coincé contre un rocher et les coques ne traversent presque plus les falaises des rives.
 - En canyoning, on avance avec une brasse naturelle. Le parcours Extrême est plus rapide. En rappel, le stick gauche suffit pour descendre le long de la corde.
 - En Extrême, vous avez environ 7 secondes pour lire les consignes au premier départ. Le chrono, fixé au bateau, reste lisible dans les vagues. À l'arrivée, l'or, l'argent et le bronze se reconnaissent d'un coup d'œil.
-- Le tunnel de confort se voit nettement quand ça va vite. Il se coupe dans le menu.
+- Le tunnel de confort se voit nettement dans les chutes, les sauts et les virages rapides. Il se coupe dans le menu.
 - La vue se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ. À tout moment, gardez le stick droit enfoncé une demi-seconde.
 - Le jeu se met en pause quand on retire le casque ou, sans casque, quand on passe à une autre fenêtre. Au retour, les vagues sont toujours sous le bateau.
 - Le menu affiche le numéro de version et prévient quand aucun casque n'est trouvé.
 - Les manettes Index, Vive, Windows Mixed Reality, Cosmos et Focus 3 s'ajoutent à celles des Quest et des Pico.
 - Sur PC, le jeu baisse de lui-même la finesse de l'image si la carte graphique peine.
-- Sur Quest, tout se prépare pendant l'écran noir du chargement : l'image ne se fige plus au premier lancement.
+- Sur Quest, tout se prépare pendant l'écran noir du chargement, pour que l'image ne se fige pas au premier lancement. Cela reste à vérifier dans un vrai casque.
 
 **À savoir avant d'installer**
 

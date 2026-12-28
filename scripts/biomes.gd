@@ -56,7 +56,7 @@ static func balades() -> Dictionary:
 		"motes": [Color(1.0, 0.8, 0.4), Color(1.0, 0.95, 0.8), 0.045, 0.8, 0.25], "iles": 5, "cristaux": 6, "champignons": 0, "lanternes": 8, "cascades": 11, "arches": [215, 700, 1070],
 	},
 	"canyoning": {
-		"titre": "Canyoning", "lieu": "Le canyon d'émeraude", "ambiance": "Bassins turquoise, toboggans, rappels et cristaux",
+		"titre": "Canyoning", "lieu": "Le canyon d'émeraude", "ambiance": "Bassins turquoise, toboggan, rappels et cristaux",
 		"graine": 51, "longueur": 420.0, "phases": [0.8, 0.1], "largeur": 5.2, "profondeur": 3.0, "gue": 0.55, "courant": 0.6, "pente": 0.0, "houle": 0.06, "meandre": 0.55,
 		"relief": 90.0, "falaise": 34.0,
 		"gorges": [[25, 400, 1.0]], "rapides": [],

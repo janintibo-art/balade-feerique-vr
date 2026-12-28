@@ -73,10 +73,10 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 - **Menu :** bouton menu de la manette gauche (bouton B gauche sur l'Index). Pointez avec la manette et appuyez sur la gâchette.
 - **Tyrolienne :** avancez jusqu'au bord et saisissez la poignée.
 - **Se reposer :** en bateau, poussez le stick gauche et les coups de pagaie se font tout seuls. En rappel, le stick gauche fait aussi descendre le long de la corde.
-- **Aide au pilotage :** en bateau, la rivière redresse doucement la proue et vous éloigne des rives. Cette aide se coupe dans le menu.
+- **Aide au pilotage :** en bateau, la rivière redresse doucement la proue et vous éloigne des rives. Cette aide se coupe dans le menu. L'eau éloigne alors encore des rives, moins fort, et le mode Extrême redresse toujours un bateau parti en travers.
 - **Vue :** elle se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ. À tout moment, gardez le stick droit enfoncé une demi-seconde, ou passez par le menu.
 - **Pause :** le jeu s'arrête de lui-même quand on retire le casque ou, sans casque, quand on passe à une autre fenêtre.
-- **Confort :** la vue ne penche jamais. Elle suit le cap du bateau, et monte ou descend avec l'eau : très peu en kayak et en canoë, davantage en rafting et dans les chutes. Un tunnel sombre se referme autour de la vue dans les passages vifs et pendant les chutes ; il se coupe dans le menu. Pour une première fois en VR, commencez par le kayak ou le canoë du mode Balade.
+- **Confort :** la vue ne penche jamais. Elle suit le cap du bateau, et monte ou descend avec l'eau : très peu avec le kayak et le canoë du mode Balade, davantage en rafting, beaucoup dans les vagues et les chutes du mode Extrême. Un tunnel sombre se referme autour de la vue dans les chutes, dans les virages rapides, et pendant les sauts et les toboggans du canyoning ; il se coupe dans le menu. Pour une première fois en VR, commencez par le kayak ou le canoë du mode Balade.
 - **Manettes prévues :** Quest, Rift, Pico, Index, Vive, Windows Mixed Reality, Reverb G2, Cosmos et Focus 3. Sur les manettes Vive, les pavés tactiles remplacent les sticks, et la vue se recentre depuis le menu.
 
 ## Où en est le jeu
