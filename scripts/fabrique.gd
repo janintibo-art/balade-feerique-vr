@@ -245,7 +245,7 @@ func pt(s: float, cote: float, t: float) -> Vector3:
 ## Distance a la rive (negative = au-dessus de l'eau) a partir de laquelle rien ne gene : ni la coque ni la tete, ni le marcheur du canyon.
 func passage(s: float, cote: float) -> float:
 	if not b.has("activites"): return -0.10 if Biomes.genre(monde) == "rafting" else -0.30
-	var lim := R.demi_largeur(s) + 0.35; var k := sqrt(1.0 + pow(R.dcx(s), 2.0))   # meme limite que dans canyon.gd
+	var lim := R.demi_largeur(s) + 0.35; var k := sqrt(1.0 + pow(R.dcx(s), 2.0))   # le marcheur s'arrete avant : voir Canyon.limite
 	while lim > 0.8 and maxf(R.sol(R.cx(s) + cote * (lim + 0.6) * k, s), R.sol(R.cx(s - 0.5) + cote * (lim + 0.6) * k, s - 0.5)) > R.eau_y(s) + 0.75: lim -= 0.25
 	return lim - R.demi_largeur(s) + 0.30
 

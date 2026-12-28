@@ -31,7 +31,7 @@ var tyro_v := 0.0
 var chariots := {}
 
 func preparer(r: Riviere, joueur: Joueur, s0: float) -> void:
-	R = r; j = joueur
+	R = r; j = joueur; _relever()
 	oeil = Vector3(R.cx(s0), R.eau_y(s0) + 1.0, -s0); oeil.y = _pieds(oeil.x, s0) + 1.62
 	for k in 2: var m := Formes.main(k == 0); add_child(m); mains.append(m)
 	var act: Array = R.cfg.activites
@@ -51,6 +51,22 @@ static func cable(r: Riviere, i: int, u: float) -> Vector3:
 ## Regard du joueur suspendu : un peu en dessous et en arriere de la poignee.
 func _pendu(u: float) -> Vector3:
 	var p := cable(R, idx, u); return p - R.tangente(-p.z) * 0.50 + Vector3.DOWN * 0.82
+
+## Jusqu'ou le marcheur peut s'ecarter de l'axe, du cote de e : au moins 60 cm entre l'oeil et la roche, celle du calcul comme celle que l'on voit.
+func limite(s: float, e: float) -> float:
+	var l: PackedFloat32Array = _limites[int(e > 0.0)]; var i := clampi(floori(s), 0, l.size() - 2); return lerpf(l[i], l[i + 1], clampf(s - i, 0.0, 1.0))
+var _limites := []   # gauche, droite : une valeur par metre
+## Tout est releve avant le depart. La limite se resserre de 50 cm par metre au plus : on glisse le long de la paroi qui s'avance, sans coup sec et sans y entrer.
+func _relever() -> void:
+	for cote: float in [-1.0, 1.0]:
+		var p := PackedFloat32Array()
+		for i in int(R.longueur) + 2:
+			var s := float(i); var kk := sqrt(1.0 + pow(R.dcx(s), 2.0)); var lim := minf(R.demi_largeur(s) + 0.35, R.pied(s, cote, 0.75) - 0.6)
+			while lim > 0.8 and R.sol(R.cx(s) + cote * (lim + 0.7) * kk, s) > R.eau_y(s) + 0.75: lim -= 0.25
+			p.append(lim)
+		var l := p.duplicate()
+		for i in range(p.size() - 2, -1, -1): l[i] = minf(minf(p[maxi(i - 1, 0)], p[i]), minf(p[i + 1], l[i + 1] + 0.5))
+		_limites.append(l)
 
 func _xr(i: int) -> float: return R.cx(R.chutes[i][0])
 func _pieds(x: float, s: float) -> float: return maxf(R.sol(x, s), R.eau_y(s) - 1.20)
@@ -75,11 +91,8 @@ func actualiser(dt: float) -> void:
 			vit = vit.lerp(but, 1.0 - exp(-(2.2 if na else 7.0) * dt))
 			var ox := oeil.x; var oz := oeil.z; oeil.x += vit.x * dt; oeil.z += vit.z * dt; s = -oeil.z
 			# parois et retour en arriere
-			var lim := R.demi_largeur(s) + 0.35; var e := R.ecart(oeil.x, s); var kk := sqrt(1.0 + pow(R.dcx(s), 2.0))
-			# la paroi peut avancer dans l'eau : on garde toujours 60 cm de marge
-			while lim > 0.8 and maxf(R.sol(R.cx(s) + signf(e) * (lim + 0.6) * kk, s), R.sol(R.cx(s - 0.5) + signf(e) * (lim + 0.6) * kk, s - 0.5)) > R.eau_y(s) + 0.75: lim -= 0.25
-			lim = minf(lim, R.pied(s, signf(e), 0.75) - 0.6)
-			if absf(e) > lim: oeil.x = move_toward(oeil.x, R.cx(s) + signf(e) * lim * kk, (vit.length() + 1.0) * dt)   # la paroi avance par crans : on s'en ecarte en douceur
+			var e := R.ecart(oeil.x, s); var lim := limite(s, e)
+			if absf(e) > lim: oeil.x = move_toward(oeil.x, R.cx(s) + signf(e) * lim * sqrt(1.0 + pow(R.dcx(s), 2.0)), (vit.length() + 1.0) * dt)
 			if s < s_min: oeil.z = -s_min
 			if idx < R.chutes.size():
 				var c0: float = R.chutes[idx][0]; var d := c0 - s
