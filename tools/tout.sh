@@ -1,8 +1,9 @@
 #!/bin/bash
 # tout.sh import | cuire mondes... | photo monde vues... | film mode ordre vitesse prefixe temps... | planche sortie images... | vignettes [mondes] | vitrine objet distance [angle:hauteur ...] | reglage | stereo | accrocs
 # Les essais, qui rendent le code 1 quand ils echouent : essai script [arguments...] | simul monde [photos] [fin] [depart] | casque
-# Devant la commande : MOBILE=1 EXTRA="--rendering-method gl_compatibility" (rendu Quest), N=lignes a montrer
+# Devant la commande : GODOT=/chemin/vers/godot (sinon celui du Bureau), MOBILE=1 EXTRA="--rendering-method gl_compatibility" (rendu Quest), N=lignes a montrer
 G="${GODOT:-$USERPROFILE/Desktop/Godot_v4.7.2-stable_win64_console.exe}"; F="RID|leaked|Unreferenced|string_name|PagedAlloc|paged_alloc|^$|stable.official|Vulkan|OpenGL|object.cpp|pas de casque"
+command -v "$G" > /dev/null || { echo "Godot introuvable : $G. Donnez son chemin : GODOT=/chemin/vers/godot bash tools/tout.sh ..."; exit 1; }
 # essayer lignes fin options... : lance un essai et montre ses premieres lignes. Il est bon s'il va au bout, dit sa phrase de fin et n'annonce ni echec ni erreur
 essayer() {
 	local n=$1 fin=$2 o c; shift 2; o=$(timeout 58 "$G" --xr-mode off --audio-driver Dummy --path . "$@" 2>&1); c=$?
