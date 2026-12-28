@@ -47,7 +47,8 @@ void fragment(){
 	float caus=1.0-texture(bruit,u*0.17+n*0.10+vec2(0.0,-temps_eau*0.02)).g; caus*=caus; caus*=caus*caus;
 	vec3 base=mix(clair,profond,smoothstep(0.15,1.25,COLOR.r))*(0.66+0.34*caus*(1.0-COLOR.r*0.8));
 	vec3 c=base*(1.0-fr)*(L*0.72+0.34*jour)+ciel*fr*0.80*q_reflet+q_voile+lueur*(0.36+caus*0.55);
-	float sp=max(dot(r,q_dir),0.0); c+=q_soleil*COLOR.a*(pow(sp,420.0)*4.0+pow(sp,36.0)*0.06);
+	// l'astre a sa vraie taille dans l'eau ; le halo remplace le flou lumineux du PC
+	float sp=max(dot(r,q_dir),0.0); c+=q_soleil*COLOR.a*(pow(sp,1600.0)*3.0+pow(sp,220.0)*0.35+pow(sp,30.0)*0.10);
 	ALBEDO=mix(c,blanc,e);
 	ALPHA=clamp(mix(0.26,1.0,smoothstep(0.04,plein,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0)*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2)*flanc;
 }
