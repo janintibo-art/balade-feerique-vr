@@ -12,7 +12,7 @@ class Faux extends Joueur:
 func _init() -> void: call_deferred("_go")
 func _go() -> void:
 	for a in OS.get_cmdline_user_args():
-		if not a.contains(":"): continue
+		if a.count(":") != 2: print("argument attendu : monde:retard:appui, par exemple kayak_x:0.25:1.0"); continue
 		var q := a.split(":"); var cle := q[0]; var retard := float(q[1]); var appui := float(q[2])   # monde : retard de reaction (s) : force du stick
 		var b: Dictionary = Biomes.tous()[cle]; var g := Biomes.genre(cle); var R := Riviere.new(b); var j := Faux.new(); root.add_child(j)
 		var co := Course.new(); root.add_child(co); co.preparer(R, g, Color.WHITE)
