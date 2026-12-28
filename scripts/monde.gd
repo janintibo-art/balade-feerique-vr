@@ -124,8 +124,12 @@ var _quest := {}   # famille d'effet -> materiaux
 func materiaux_quest(decor: Node) -> void:
 	_quest = {}
 	var vus := {}; var sol := Basis.from_euler(Vector3(deg_to_rad(b.soleil.x), deg_to_rad(b.soleil.y), 0)).z.normalized()
+	var ombre: ShaderMaterial   # herbe et fleurs a l'ombre : sans ombre portee, elles brillaient comme des lampes jaunes au pied des falaises sombres
 	for n in decor.get_children():
 		if not n is GeometryInstance3D: continue
+		if cle == "rafting_x" and (n.name.begins_with("Herbe") or n.name.begins_with("Fleurs")) and a_l_ombre(n.name, sol):
+			if not ombre: ombre = n.material_override.duplicate(); ombre.set_shader_parameter("borne", 0.45)
+			n.material_override = ombre
 		var ms := [n.material_override]
 		if n is MeshInstance3D and n.mesh: for k in n.mesh.get_surface_count(): ms.append(n.mesh.surface_get_material(k))
 		for m in ms:
@@ -137,6 +141,16 @@ func materiaux_quest(decor: Node) -> void:
 			if not _quest.has(fam): _quest[fam] = []
 			_quest[fam].append(m)
 	for fam in _quest: regler_quest(fam, REGLAGES_QUEST.get(cle, {}).get(fam, [1.0, 1.0, 0.0, 1.0]))
+
+## Une falaise cache-t-elle le soleil au milieu d'un lot d'herbe, pres de l'eau ? « Herbe12_-1 » : 20 m de la rive gauche, a partir de 220 m.
+func a_l_ombre(nom: String, vers: Vector3) -> bool:
+	var q := nom.trim_prefix("Herbe").trim_prefix("Fleurs").split("_"); var s := float(q[0]) * 20.0 - 10.0; var d := 5.0
+	var x := R.cx(s) + float(q[1]) * (R.demi_largeur(s) + 2.0) * sqrt(1.0 + pow(R.dcx(s), 2.0)); var p := Vector3(x, R.sol(x, s), -s)
+	while d < 170.0:
+		var o := p + vers * d
+		if R.sol(o.x, -o.z) > o.y + 1.1 + 0.05 * d: return true
+		d *= 1.25
+	return false
 
 ## Part de lumiere ambiante, de soleil, de voile du ciel et de reflet, puis teinte (rouge, vert, bleu), ajustees pour retrouver l'image du PC.
 const REGLAGES_QUEST := {
