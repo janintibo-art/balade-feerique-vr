@@ -441,6 +441,11 @@ func jaillir(pts: Array, s: float, cote: float) -> Array:
 		t1 -= 0.2
 	return out
 
+## Dans le lit d'une cascade ou d'une coulee de la rive : rien n'y pousse, l'eau sortirait du feuillage.
+func dans_coulee(p: Vector3) -> bool:
+	var e := R.ecart(p.x, -p.z)
+	return absf(e) - R.demi_largeur(-p.z) < 27.0 and coulees.any(func(q): return q[1] == signf(e) and absf(-p.z - q[0]) < q[2] * 0.5 + 0.4)
+
 func cascades() -> void:
 	var sites := []
 	for g in R.gorges:
@@ -470,6 +475,11 @@ func cascades() -> void:
 			for q in 4: pts.insert(e + q, c0.lerp(c, q / 3.0).lerp(c.lerp(c1, q / 3.0), q / 3.0))
 		bande(pts, tg * cote, l * (0.45 if feu else 0.75), l * (0.8 if feu else 1.0), ("Lave%d" if feu else "Cascade%d") % n, false, m_lave if feu else m_casc, cote if b.has("activites") and not feu else 0.0); n += 1
 		var bas: Vector3 = pts[-1] - tg.cross(Vector3.UP).normalized() * cote * (0.0 if feu else 0.8); bas.y = maxf(R.sol(bas.x, s), R.eau_y(s)) + 0.3; embrun(bas, 2.6)
+	for lot in racine.get_children():   # les arbres sont plantes avant les cascades : ceux qui sont dans leur lit s'effacent
+		if not (lot is MultiMeshInstance3D and String(lot.name).begins_with("Arbres")): continue
+		for k in lot.multimesh.instance_count:
+			var o: Vector3 = lot.multimesh.get_instance_transform(k).origin
+			if dans_coulee(lot.position + o): lot.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), o))
 	for c in R.chutes:
 		if c[2] < 6.0:
 			var s: float = c[0] + c[2]; embrun(Vector3(R.cx(s), R.eau_y(s) + 0.4, -s - 1.0), 2.4)
@@ -562,7 +572,8 @@ func merveilles() -> void:
 		for a in 1 + rng.randi() % 4:
 			var q := pt(s + rng.randfn() * 0.9 * (1 if a else 0), cote, maxf(0.8, t + rng.randfn() * 0.9 * (1 if a else 0)))
 			if not pente_ok(q, 0.9): continue
-			T.append(Transform3D(base_rot(gros * (1.0 if a == 0 else rng.randf_range(0.25, 0.55)), 0.15), q)); C.append(col)
+			var tr := Transform3D(base_rot(gros * (1.0 if a == 0 else rng.randf_range(0.25, 0.55)), 0.15), q)
+			if not dans_coulee(q): T.append(tr); C.append(col)
 	paquets(ch, T, C, "Champignons", 130)
 	T = []; C = []
 	var lm := Plantes.lanterne()
