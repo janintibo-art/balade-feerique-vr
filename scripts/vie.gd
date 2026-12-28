@@ -65,7 +65,7 @@ func _carpes() -> void:
 		var av := g.p(Vector3(s * 0.053, 0, -0.085), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, 0.55))
 		_eventail(g, av, s, [Vector3(0.050, -0.118, 0.40), Vector3(0.088, -0.108, 0.30), Vector3(0.120, -0.080, 0.20), Vector3(0.134, -0.042, 0.14), Vector3(0.124, -0.008, 0.14), Vector3(0.094, 0.002, 0.22), Vector3(0.068, -0.022, 0.32), Vector3(0.054, -0.052, 0.40)])
 		_eventail(g, prev + 1, s, [Vector3(0.018, 0.22, 0.35), Vector3(0.040, 0.262, 0.40), Vector3(0.072, 0.318, 0.28), Vector3(0.090, 0.372, 0.12), Vector3(0.064, 0.366, 0.14), Vector3(0.030, 0.326, 0.28), Vector3(0.0, 0.302, 0.40)])
-	var m := ShaderMaterial.new(); carpe = m; m.shader = load("res://shaders/koi.gdshader"); m.render_priority = 2; m.set_shader_parameter("force", 1.7 if cle == "canoe" else 0.95)
+	var m := ShaderMaterial.new(); carpe = m; m.shader = load("res://shaders/koi.gdshader"); m.render_priority = 2; m.set_shader_parameter("force", 0.95 if cle != "canoe" else 0.85 if Monde.mobile else 0.5)   # plus fort, la nuit les blanchit
 	var pal := [Color(1.0, 0.52, 0.22), Color(1.0, 0.86, 0.62), Color(1.0, 0.36, 0.42)] if cle != "canoe" else [Color(0.35, 1.0, 0.92), Color(1.0, 0.68, 0.34), Color(0.78, 0.55, 1.0)]
 	var nb := 9 if cle == "canoe" else 6; var mesh := g.maillage()
 	for k in nb:
