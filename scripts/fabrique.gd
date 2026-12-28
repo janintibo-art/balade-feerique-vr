@@ -60,7 +60,7 @@ func lumiere(x: float, s: float, y: float, voutes := false) -> float:
 		if e > 0.0: l = minf(l, clampf(1.0 - e / (0.10 * d + 0.6), 0, 1))
 		if l <= 0.0: break
 		d *= 1.22
-	if voutes and l > 0.0: l = minf(l, 1.0 - voute(Vector3(x, y, -s)))
+	if voutes and l > 0.0: l = minf(l, 1.0 - voute(Vector3(x, y, -s)) * (0.5 if b.get("nuit", false) else 1.0))   # ombre plus legere sous la lune
 	var ao := clampf(1.0 - (maxf(hg(x + 7, s), y) + maxf(hg(x - 7, s), y) + maxf(hg(x, s + 7), y) + maxf(hg(x, s - 7), y) - 4.0 * y) / 70.0, 0.35, 1.0)
 	return (0.42 + 0.58 * l) * ao * (1.0 - 0.72 * R.tunnel(s) * (1.0 - smoothstep(6.0, 14.0, y - R.eau_y(s))))
 
@@ -785,7 +785,7 @@ func rideau(s: float, cote: float) -> Array:
 	var haut := minf(bord, 15.0 + 22.0 * voiles.get_noise_2d(s * 2.6 + 900.0, cote * 400.0))
 	return [luxe, haut, maxf(haut - (2.0 + 15.0 * luxe) * (0.75 + 0.9 * voiles.get_noise_2d(s * 11.0, cote * 400.0 + 70.0)), 3.0), ye, bord, ombre]
 
-## Lumiere que la paroi au soleil renvoie sur celle d'en face : la gorge a l'ombre prend une teinte chaude au lieu d'etre noire.
+## Lumiere que la paroi au soleil (ou sous la lune) renvoie sur celle d'en face : la gorge a l'ombre se colore au lieu d'etre noire.
 func reflet(s: float, cote: float) -> Vector3:
 	var g := smoothstep(0.2, 0.6, R.gorge(s)) * (1.0 - R.tunnel(s)) if b.has("murs") and b.murs.has("reflet") else 0.0; var f := 0.0
 	for ds: float in [-18.0, -9.0, 0.0, 9.0, 18.0] if g > 0.0 else []:
@@ -794,7 +794,7 @@ func reflet(s: float, cote: float) -> Vector3:
 	return b.murs.reflet * (0.3 + 0.7 * minf(f, 1.0)) * g if g > 0.0 else Vector3.ZERO
 
 ## Jardins suspendus : des rideaux de feuillage tombent du bord des falaises, avec des fougeres dans les fissures et des grappes de fleurs.
-## b.murs = {feuilles, fougeres, fleurs : gammes de couleurs ; mousse : teinte donnee a la roche ; reflet : lumiere chaude renvoyee par la paroi au soleil ; lueurs : [feuilles, fleurs] ; dense, fleuri : quantites ; glace : stalactites au lieu des feuilles}
+## b.murs = {feuilles, fougeres, fleurs : gammes de couleurs ; mousse : teinte donnee a la roche ; reflet : lumiere renvoyee par la paroi d'en face ; lueurs : [feuilles, fleurs] ; dense, fleuri : quantites ; glace : stalactites au lieu des feuilles}
 func murs() -> void:
 	if not b.has("murs"): return
 	var j: Dictionary = b.murs; rng = RandomNumberGenerator.new(); rng.seed = b.graine + 11
