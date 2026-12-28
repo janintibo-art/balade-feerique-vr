@@ -542,7 +542,8 @@ static func potence(portee: float, haut: float, corde: float) -> Node3D:
 	return r
 
 ## Porte de lumiere qui marque la fin de la balade.
-static func porte(rayon: float, teinte: Color) -> Node3D:
+## eau : hauteur du centre au-dessus de l'eau calme (par defaut celle de l'arrivee), 0 = pas de reflet peint.
+static func porte(rayon: float, teinte: Color, eau := 1.6) -> Node3D:
 	var r := Node3D.new(); r.name = "Porte"; var g := Geo.new(); var pts := []; var ry := []
 	for k in 65:
 		var a := TAU * k / 64.0; pts.append(Vector3(cos(a) * rayon, sin(a) * rayon, 0)); ry.append(0.085)
@@ -553,8 +554,18 @@ static func porte(rayon: float, teinte: Color) -> Node3D:
 			var a := TAU * k / 128.0; var e := 0.22 + 0.05 * sin(a * 6.0); var b := a * 8.0 + TAU * t / 3.0
 			p2.append(Vector3(cos(a), sin(a), 0) * (rayon + cos(b) * e) + Vector3(0, 0, sin(b) * e)); r2.append(0.022)
 		g.tube(p2, r2, 5, Color(1, 0.96, 0.9, 1))
-	var m := StandardMaterial3D.new(); m.albedo_color = teinte; m.vertex_color_use_as_albedo = true; m.emission_enabled = true; m.emission = teinte; m.emission_energy_multiplier = 1.5; m.roughness = 0.4
+	var m := StandardMaterial3D.new(); m.albedo_color = teinte; m.vertex_color_use_as_albedo = true; m.emission_enabled = true; m.emission = teinte; m.emission_energy_multiplier = 1.0 if Monde.mobile else 1.5; m.roughness = 0.4
 	r.add_child(noeud(g.maillage(), m, "Anneau", false))
+	if not Monde.mobile: return r
+	var h := Geo.new(); var n := 72   # le Quest n'a ni halo d'image ni vrais reflets : on les peint
+	for k in n + 1:
+		var a := TAU * k / n; var o := Vector3(cos(a), sin(a), 0); var i := h.v.size()
+		for c in [-1.0, 1.0]: h.p(o * rayon, Vector3(-o.y, o.x, 0), Vector2(c, 0), Color.WHITE)
+		if k > 0: h.quad(i - 2, i - 1, i + 1, i)
+	var ruban := h.maillage()
+	for e: float in ([0.0, eau] if eau > 0.0 else [0.0]):
+		var ml := ShaderMaterial.new(); ml.shader = load("res://shaders/lueur_porte.gdshader"); ml.set_shader_parameter("teinte", teinte); ml.set_shader_parameter("eau", e); ml.render_priority = 4
+		var l := noeud(ruban, ml, "Reflet" if e > 0.0 else "Halo", false); l.extra_cull_margin = 2.0 * e + 1.0; r.add_child(l)
 	return r
 
 ## Tyrolienne : deux portiques, un cable et un chariot a poignee.
@@ -573,13 +584,17 @@ static func tyrolienne(a: Vector3, b: Vector3, f: Callable) -> Node3D:
 	g.tube([Vector3(0, 0.05, -0.17), Vector3(0, 0.05, 0.17)], [0.018, 0.018], 6, Color(0.80, 0.82, 0.88)); g.tube([Vector3(0, 0.03, 0), Vector3(0, -0.46, 0)], [0.013, 0.013], 6, Color(0.75, 0.30, 0.24)); g.tube([Vector3(-0.27, -0.46, 0), Vector3(0.27, -0.46, 0)], [0.017, 0.017], 8, Color(0.16, 0.16, 0.20))
 	cn.add_child(noeud(g.maillage(), peinture(0.3, 0.5), "Poulie", false)); return r
 
-## Medaille de fin de parcours : un disque, sa couronne et son ruban.
+## Medaille de fin de parcours : un disque bombe, sa couronne et ses rayons, d'un metal peint qui garde sa couleur dans tous les paysages.
 static func medaille(metal: Color) -> Node3D:
 	var r := Node3D.new(); r.name = "Medaille"; var g := Geo.new(); var pts := []; var ry := []
-	for k in 41: var a := TAU * k / 40.0; pts.append(Vector3(cos(a), sin(a), 0) * 0.112); ry.append(0.014)
-	g.tube(pts, ry, 8, metal)
+	for k in 43: var a := TAU * (k - 1) / 40.0; pts.append(Vector3(cos(a), sin(a), 0) * 0.112); ry.append(0.014)
+	g.tube(pts, ry, 10, Color.WHITE)
 	for k in 12: # petits rayons
-		var a := TAU * k / 12.0; g.tube([Vector3(cos(a), sin(a), 0) * 0.050 + Vector3(0, 0, 0.012), Vector3(cos(a), sin(a), 0) * (0.092 if k % 2 == 0 else 0.076) + Vector3(0, 0, 0.012)], [0.010, 0.003], 6, metal.lightened(0.25))
-	r.add_child(noeud(g.maillage(), peinture(0.28, 0.55), "Couronne", false))
-	var c := CylinderMesh.new(); c.top_radius = 0.108; c.bottom_radius = 0.108; c.height = 0.016; c.radial_segments = 40; var m := StandardMaterial3D.new(); m.albedo_color = metal.darkened(0.12); m.metallic = 0.55; m.roughness = 0.32; m.emission_enabled = true; m.emission = metal; m.emission_energy_multiplier = 0.22
-	var d := noeud(c, m, "Disque", false); d.rotation.x = PI * 0.5; r.add_child(d); return r
+		var a := TAU * k / 12.0; g.tube([Vector3(cos(a), sin(a), 0) * 0.050 + Vector3(0, 0, 0.012), Vector3(cos(a), sin(a), 0) * (0.092 if k % 2 == 0 else 0.076) + Vector3(0, 0, 0.009)], [0.010, 0.003], 6, Color.WHITE)
+	for j in 7: # bombe, le disque a un degrade ; contre la couronne, il est dans l'ombre
+		for k in 41:
+			var o := Vector3(cos(TAU * k / 40.0), sin(TAU * k / 40.0), 0) * j / 6.0; var l := 0.86 if j < 5 else (0.74 if j == 5 else 0.35)
+			var i := g.p(o * 0.108 + Vector3(0, 0, 0.012 - 0.008 * o.length_squared()), (o * 0.42 + Vector3.BACK).normalized(), Vector2.ZERO, Color(l, l, l))
+			if j > 0 and k > 0: g.quad(i - 42, i - 41, i, i - 1)
+	var m := ShaderMaterial.new(); m.shader = load("res://shaders/medaille.gdshader"); m.set_shader_parameter("metal", metal)
+	r.add_child(noeud(g.maillage(), m, "Metal", false)); return r

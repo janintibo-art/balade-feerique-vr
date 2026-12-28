@@ -7,6 +7,7 @@ static func matiere(brume: bool) -> ShaderMaterial:
 	if not _mats.has(brume):
 		var m := ShaderMaterial.new(); m.shader = load("res://shaders/goutte.gdshader"); m.render_priority = 4
 		m.set_shader_parameter("flou", 1.0 if brume else 0.85); m.set_shader_parameter("force", 0.30 if brume else 0.95); m.set_shader_parameter("pres", Vector2(0.6, 2.2) if brume else Vector2(0.25, 0.8)); _mats[brume] = m
+		if brume: m.set_shader_parameter("bruit", load("res://assets/bruit.png")); m.set_shader_parameter("dechire", 1.0)
 	return _mats[brume]
 
 ## Les eclats prennent la lumiere du lieu : dores au soleil couchant, bleutes sous la lune.

@@ -6,6 +6,7 @@ var R: Riviere
 var cle := ""
 var lotus: Array = []     # {n, mat, s, x, d, p, ouvert, o} ; d = de combien il s'est ecarte, p = de combien il a plonge
 var bateau: Embarcation   # nul au menu et en canyoning
+var carpe: ShaderMaterial
 var ouverts := 0
 var guide: Node3D
 var guide_pos := Vector3.ZERO
@@ -52,23 +53,33 @@ func _oiseaux() -> void:
 
 func _carpes() -> void:
 	if cle == "rafting": return
-	var g := Geo.new(); var n := 10; var prev := -1
-	for k in n + 1:
-		var t := float(k) / n; var w := 0.055 * pow(sin(PI * clampf(0.12 + t * 0.80, 0, 1)), 0.8); var z := lerpf(-0.26, 0.22, t); var i := g.v.size()
-		g.p(Vector3(-w, 0, z), Vector3.UP, Vector2.ZERO, Color(1, 0.9, 0.85, 0.35)); g.p(Vector3(0, 0.02, z), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, 1)); g.p(Vector3(w, 0, z), Vector3.UP, Vector2.ZERO, Color(1, 0.9, 0.85, 0.35))
+	var g := Geo.new(); var prev := -1; var rangs := [Vector3(-0.293, 0.0, 0.5), Vector3(-0.288, 0.0115, 0.75), Vector3(-0.280, 0.018, 0.9), Vector3(-0.270, 0.0222, 1.0)]   # le museau, bien rond : place, demi-largeur, eclat
+	for k in 11: rangs.append(Vector3(lerpf(-0.26, 0.22, k / 10.0), 0.055 * pow(sin(PI * (0.12 + k * 0.08)), 0.8), 1.0))
+	for r: Vector3 in rangs:
+		var z := r.x; var w := r.y; var i := g.v.size()
+		g.p(Vector3(-w, 0, z), Vector3.UP, Vector2.ZERO, Color(1, 0.9, 0.85, 0.35)); g.p(Vector3(0, 0.02 * r.z, z), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, r.z)); g.p(Vector3(w, 0, z), Vector3.UP, Vector2.ZERO, Color(1, 0.9, 0.85, 0.35))
 		if prev >= 0: g.quad(prev, prev + 1, i + 1, i); g.quad(prev + 1, prev + 2, i + 2, i + 1)
 		prev = i
-	var a := g.p(Vector3(0, 0, 0.20), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, 0.9))
+	# nageoires et queue en eventail, qui partent du bord du corps : x, z, eclat
 	for s in [-1.0, 1.0]:
-		g.tri(a, g.p(Vector3(s * 0.085, 0, 0.36), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, 0.12)), g.p(Vector3(0, 0, 0.29), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, 0.45)))
-		g.tri(g.p(Vector3(s * 0.045, 0, -0.10), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, 0.6)), g.p(Vector3(s * 0.14, 0, 0.0), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, 0.12)), g.p(Vector3(s * 0.045, 0, 0.0), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, 0.5)))
-	var m := ShaderMaterial.new(); m.shader = load("res://shaders/koi.gdshader"); m.render_priority = 2; m.set_shader_parameter("force", 1.7 if cle == "canoe" else 0.95)
+		var av := g.p(Vector3(s * 0.053, 0, -0.085), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, 0.55))
+		_eventail(g, av, s, [Vector3(0.050, -0.118, 0.40), Vector3(0.088, -0.108, 0.30), Vector3(0.120, -0.080, 0.20), Vector3(0.134, -0.042, 0.14), Vector3(0.124, -0.008, 0.14), Vector3(0.094, 0.002, 0.22), Vector3(0.068, -0.022, 0.32), Vector3(0.054, -0.052, 0.40)])
+		_eventail(g, prev + 1, s, [Vector3(0.018, 0.22, 0.35), Vector3(0.040, 0.262, 0.40), Vector3(0.072, 0.318, 0.28), Vector3(0.090, 0.372, 0.12), Vector3(0.064, 0.366, 0.14), Vector3(0.030, 0.326, 0.28), Vector3(0.0, 0.302, 0.40)])
+	var m := ShaderMaterial.new(); carpe = m; m.shader = load("res://shaders/koi.gdshader"); m.render_priority = 2; m.set_shader_parameter("force", 1.7 if cle == "canoe" else 0.95)
 	var pal := [Color(1.0, 0.52, 0.22), Color(1.0, 0.86, 0.62), Color(1.0, 0.36, 0.42)] if cle != "canoe" else [Color(0.35, 1.0, 0.92), Color(1.0, 0.68, 0.34), Color(0.78, 0.55, 1.0)]
 	var nb := 9 if cle == "canoe" else 6; var mesh := g.maillage()
 	for k in nb:
 		var s := R.longueur * (k + 0.35) / nb; var col := []
+		while R.remous(s) > 0.02 or R.eau_y(s - 6.0) - R.eau_y(s + 6.0) > 0.2: s -= 1.0   # en eau calme, et pas dans le vide au-dessus d'une chute
 		for i in 9: var c: Color = pal[rng.randi() % 3]; c.a = rng.randf(); col.append(c)
 		_multi(mesh, m, Vector3(R.cx(s), R.eau_y(s), -s), col, 60.0)
+
+static func _eventail(g: Geo, centre: int, cote: float, pts: Array) -> void:
+	var prec := -1
+	for q: Vector3 in pts:
+		var i := g.p(Vector3(cote * q.x, 0, q.y), Vector3.UP, Vector2.ZERO, Color(1, 1, 1, q.z))
+		if prec >= 0: g.tri(centre, prec, i)
+		prec = i
 
 func _lotus() -> void:
 	var g := Geo.new()
@@ -150,6 +161,10 @@ func actualiser(dt: float, joueur_pos: Vector3, avance: float) -> void:
 		but = (joueur_pos.lerp(viser, avance / d) if d > avance else viser + suite.limit_length(avance - d)) + Vector3(0.0, 0.5 + 0.2 * sin(guide_t * 2.0), 0.0)
 	if guide_pos == Vector3.ZERO: guide_pos = but
 	guide_pos = guide_pos.lerp(but, 1.0 - exp(-2.2 * dt)); guide.global_position = guide_pos
+	if carpe:   # aucune carpe sous la coque, ni dans les yeux du nageur
+		var ici := Transform3D(Basis(), joueur_pos); var taille := Vector3.ONE * 0.5
+		if bateau: var c: Vector2 = COQUES[cle]; ici = bateau.coque.global_transform; taille = Vector3(c.x, 2.0, c.y)
+		carpe.set_shader_parameter("coque", ici.scaled_local(taille).affine_inverse())
 	for l in lotus:
 		var ds := absf(float(l.s) + joueur_pos.z)
 		if ds > 90.0: continue

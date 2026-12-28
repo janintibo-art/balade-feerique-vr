@@ -30,12 +30,12 @@ void sky(){
 			c+=vec3(0.75,0.8,1.0)*pow(max(m,0.0),60.0)*0.16*lune;
 		}
 	}
-	if(aurore>0.01 && d.y>0.02 && d.y<0.80){
+	if(aurore>0.01 && d.y>0.02 && d.y<0.97){ // les rideaux passent au-dessus de la tete et se dissolvent avant le zenith
 		vec2 p=d.xz/(d.y+0.25);
 		float w=texture(bruit,vec2(p.x*0.10+TIME*0.004,p.y*0.05)).b;
 		float band=smoothstep(0.10,0.0,abs(w-0.5+0.10*sin(p.x*1.4+TIME*0.07)));
 		float ray=0.45+0.9*texture(bruit,vec2(p.x*0.55+TIME*0.01,0.3)).r;
-		c+=mix(vec3(0.10,0.95,0.62),vec3(0.62,0.25,0.95),smoothstep(0.15,0.75,d.y))*band*ray*aurore*smoothstep(0.03,0.25,d.y);
+		c+=mix(vec3(0.10,0.95,0.62),vec3(0.62,0.25,0.95),smoothstep(0.15,0.75,d.y))*band*ray*aurore*smoothstep(0.03,0.25,d.y)*smoothstep(0.96,0.58,d.y);
 	}
 	if(nuages>0.01 && d.y>0.01){
 		vec2 p=d.xz/(d.y+0.12)*0.055;

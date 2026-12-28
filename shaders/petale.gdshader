@@ -3,6 +3,11 @@ render_mode cull_disabled, specular_disabled, diffuse_lambert_wrap;
 // Lotus : ouverture 0 (bouton) .. 1 (fleur lumineuse). COLOR.r = distance au coeur, COLOR.g = rangee
 uniform vec3 teinte : source_color = vec3(1.0,0.6,0.8);
 uniform float ouverture = 0.0;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+const float LUEUR = 0.78; // pas de halo de lumiere ici : la fleur eclaire un peu plus
+#else
+const float LUEUR = 0.62;
+#endif
 varying vec3 c; varying float k;
 void vertex(){
 	k=COLOR.r; float a=mix(0.12+0.10*COLOR.g,0.55+0.95*COLOR.g,ouverture);
@@ -14,5 +19,7 @@ void vertex(){
 }
 void fragment(){
 	vec3 col=mix(vec3(1.0,0.93,0.72),teinte,smoothstep(0.05,0.75,k)); col=mix(col,vec3(1.0),smoothstep(0.85,1.0,k)*0.35);
-	ALBEDO=col; EMISSION=col*(0.10+ouverture*(0.55+0.55*(1.0-k))); if(!FRONT_FACING) NORMAL=-NORMAL;
+	// ouverte, elle luit de sa propre couleur : petales vifs, coeur clair. Trop de lumiere la rendait toute blanche
+	col*=mix(vec3(1.0),col,0.85*ouverture*k);
+	ALBEDO=col*mix(1.0,0.55,ouverture); EMISSION=col*(0.08+ouverture*(LUEUR+0.34*(1.0-k)*(1.0-k))); if(!FRONT_FACING) NORMAL=-NORMAL;
 }

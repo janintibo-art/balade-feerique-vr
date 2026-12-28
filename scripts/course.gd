@@ -66,10 +66,14 @@ func _portes_canyon() -> void:
 		fin = c0 + float(c[2])
 
 func _fabriquer(p: Dictionary) -> void:
-	var s: float = p.s; var k := sqrt(1.0 + pow(R.dcx(s), 2.0)); var n := Formes.porte(p.r, teinte); var an: MeshInstance3D = n.get_node("Anneau")
+	var s: float = p.s; var k := sqrt(1.0 + pow(R.dcx(s), 2.0)); var calme := R.eau_y(s - 14.0) - R.eau_y(s + 1.0) < 0.2 and maxf(maxf(R.remous(s), R.remous(s - 6.0)), R.remous(s - 12.0)) < 0.05
+	var n := Formes.porte(p.r, teinte, float(p.y) if calme else 0.0); var an: MeshInstance3D = n.get_node("Anneau")
 	n.position = Vector3(R.cx(s) + float(p.e) * k, R.eau_y(s) + float(p.y), -s); n.rotation.y = atan2(-R.dcx(s), 1.0); add_child(n)
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.disable_fog = true; m.albedo_color = teinte; m.render_priority = 5
-	an.material_override = m; an.visibility_range_end = 170.0; p["n"] = n; p["m"] = m
+	an.material_override = m; p["n"] = n; p["m"] = m; p["l"] = []
+	for q: MeshInstance3D in n.get_children():
+		q.visibility_range_end = 170.0
+		if q != an: p.l.append(q.material_override)
 
 ## p = position du joueur ; rend vrai tant que le depart n'est pas donne.
 func actualiser(dt: float, p: Vector3) -> bool:
@@ -90,12 +94,13 @@ func actualiser(dt: float, p: Vector3) -> bool:
 		var g: Dictionary = portes[i]; var n: Node3D = g.n; var m: StandardMaterial3D = g.m; n.rotation.z += dt * (0.5 if i == suivante else 0.2)
 		var pres := smoothstep(0.4, 3.4, float(g.s) - s) if g.etat == 0 else 1.0
 		if g.etat == 0:
-			var f := ((1.55 + 0.45 * sin(_t * 5.0)) if i == suivante else 0.55) * (0.58 if Monde.mobile else 1.0)   # sans halo, trop vif vire au blanc
+			var f := (1.55 + 0.45 * sin(_t * 5.0)) * (0.58 if Monde.mobile else 1.0) if i == suivante else (0.85 if Monde.mobile else 0.55)   # sans halo, trop vif vire au blanc
 			m.albedo_color = Color(teinte.r * f, teinte.g * f, teinte.b * f, (0.96 if i == suivante else 0.55) * pres)
 		else:
 			g.t += dt; var f := clampf(1.0 - float(g.t) / 0.7, 0.0, 1.0); n.visible = f > 0.0
 			if g.etat == 1: n.scale = Vector3.ONE * (1.0 + 0.9 * (1.0 - f)); m.albedo_color = Color(teinte.r * 1.6, teinte.g * 1.6, teinte.b * 1.6, f * 0.8)
 			else: m.albedo_color = Color(1.0, 0.16, 0.12, f * 0.8)
+		for l: ShaderMaterial in g.l: l.set_shader_parameter("teinte", m.albedo_color)
 	_ecrire()
 	return not parti
 

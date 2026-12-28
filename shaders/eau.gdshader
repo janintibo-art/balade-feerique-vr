@@ -37,7 +37,8 @@ void vertex(){
 	float a=0.03+houle*COLOR.g*(1.0-COLOR.b);
 	float s=-wp.z;
 	float o=sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7); crete=o*0.3125+0.5;
-	VERTEX.y+=a*o*smoothstep(0.0,0.25,COLOR.r)+0.15*sin(wp.x*1.9+2.0*sin(wp.x*0.7))*COLOR.b*(1.0-COLOR.g);
+	// pres des rives, un creux s'arrete 10 cm au-dessus du lit : plus bas, le fond percait la vague
+	VERTEX.y+=max(a*o*smoothstep(0.0,0.25,COLOR.r),-max(COLOR.r*2.2-0.10,0.0))+0.15*sin(wp.x*1.9+2.0*sin(wp.x*0.7))*COLOR.b*(1.0-COLOR.g);
 }
 void fragment(){
 	// deux vitesses constantes (jamais une vitesse qui varie dans l'espace : la texture se dechirerait avec le temps)
@@ -60,21 +61,24 @@ void fragment(){
 	ciel=reflet_rive(r,u,ciel);
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
 	// vrais reflets : on suit le rayon reflechi dans l'image deja dessinee (arbres, falaises, arches, aurore, lune)
+	vec2 pq=mod(floor(FRAGCOORD.xy),2.0); vec4 vu=vec4(0.0); vec3 tx=vec3(0.0,60.0,3600.0);
 	if(miroir>0.5 && fr>0.045){
 		vec3 rv=normalize((VIEW_MATRIX*vec4(r,0.0)).xyz); float t=0.35, pas=0.35; vec2 uv=vec2(0.0); float ok=0.0;
-		t*=0.7+0.6*fract(52.9829189*fract(dot(FRAGCOORD.xy,vec2(0.06711056,0.00583715))));
+		// les quatre points d'un carre partent a des distances differentes : a eux quatre ils ne sautent plus un petale ou une rame
+		float dec=0.25*(pq.x*2.0+abs(pq.x-pq.y)+fract(52.9829189*fract(dot(floor(FRAGCOORD.xy*0.5),vec2(0.06711056,0.00583715)))))-0.5;
 		for(int i=0;i<20;i++){
-			vec3 q=VERTEX+rv*t; vec4 c=PROJECTION_MATRIX*vec4(q,1.0); uv=c.xy/c.w*0.5+0.5;
-			if(q.z>-0.05 || uv.x<0.0 || uv.x>1.0 || uv.y<0.0 || uv.y>1.0) break;
-			float zb=textureLod(fond_ecran,uv,0.0).r; vec4 v=INV_PROJECTION_MATRIX*vec4(uv*2.0-1.0,zb,1.0); float dz=v.z/v.w-q.z;
+			float z2=t+dec*min(pas,0.9); vec3 q=VERTEX+rv*z2; vec4 c=PROJECTION_MATRIX*vec4(q,1.0); vec2 w2=c.xy/c.w*0.5+0.5;
+			if(q.z>-0.05 || w2.x<0.0 || w2.x>1.0 || w2.y<0.0 || w2.y>1.0) break;
+			float zb=textureLod(fond_ecran,w2,0.0).r; vec4 v=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,zb,1.0); float dz=v.z/v.w-q.z;
 			if(zb>0.0 && dz>0.0 && dz<pas*1.6+0.4){
-				float a=t-pas, z2=t; // affinage
+				float a=max(z2-pas,0.0); uv=w2; // affinage
 				for(int k=0;k<4;k++){
-					float m=(a+z2)*0.5; q=VERTEX+rv*m; c=PROJECTION_MATRIX*vec4(q,1.0); vec2 w2=c.xy/c.w*0.5+0.5;
-					zb=textureLod(fond_ecran,w2,0.0).r; v=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,zb,1.0);
-					if(v.z/v.w-q.z>0.0){ z2=m; uv=w2; } else a=m;
+					float m=(a+z2)*0.5; q=VERTEX+rv*m; c=PROJECTION_MATRIX*vec4(q,1.0); w2=c.xy/c.w*0.5+0.5;
+					zb=textureLod(fond_ecran,w2,0.0).r; v=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,zb,1.0); float dm=v.z/v.w-q.z;
+					if(dm>0.0){ z2=m; uv=w2; dz=dm; } else a=m;
 				}
-				ok=1.0; break;
+				// tout pres, un rayon qui passe derriere la lanterne ou la pagaie ne les touche pas
+				if(z2>6.0 || dz<0.30+0.2*pas){ ok=1.0; float zt=min(z2,60.0); tx=vec3(step(z2,6.0),zt,zt*zt); break; }
 			}
 			pas*=1.32; t+=pas;
 		}
@@ -83,8 +87,13 @@ void fragment(){
 			if(rv.z<-0.02 && uv.x>0.0 && uv.x<1.0 && uv.y>0.0 && uv.y<1.0){ float zb=textureLod(fond_ecran,uv,0.0).r; vec4 v=INV_PROJECTION_MATRIX*vec4(uv*2.0-1.0,max(zb,1e-7),1.0); ok=smoothstep(60.0,140.0,-v.z/v.w); }
 		}
 		vec2 b2=smoothstep(vec2(0.0),vec2(0.10),uv)*smoothstep(vec2(0.0),vec2(0.10),1.0-uv);
-		ciel=mix(ciel,min(textureLod(ecran,uv,1.0+COLOR.g*3.0).rgb,vec3(3.0)),ok*b2.x*b2.y);
+		vu=vec4(min(textureLod(ecran,uv,1.0+COLOR.g*3.0).rgb,vec3(3.0)),1.0)*ok*b2.x*b2.y;
 	}
+	// ... et ils partagent ce qu'ils ont vu si c'est tout pres, ou si leurs distances different (bord d'un objet, cristal mince) ; ailleurs le reflet reste au point pres
+	vec2 mi=(0.5-pq)*vec2(dFdxFine(FRAGCOORD.x),dFdyFine(FRAGCOORD.y));
+	vec4 mv=vu+dFdxFine(vu)*mi.x; mv+=dFdyFine(mv)*mi.y; vec3 mt=tx+dFdxFine(tx)*mi.x; mt+=dFdyFine(mt)*mi.y;
+	if(mt.x>0.01 || mt.z>mt.y*mt.y*1.02) vu=mv;
+	ciel=mix(ciel,vu.rgb/max(vu.a,0.001),min(vu.a,1.0));
 #endif
 	vec3 fond=mix(clair,profond,smoothstep(0.15,1.25,COLOR.r));
 	vec3 m1=texture(bruit,vec2(u.x*0.16,u.y*0.10-temps_eau*0.10*vr)).rgb;
@@ -105,11 +114,30 @@ void fragment(){
 	ALBEDO=mix(base*(1.0-fr)*0.62,blanc,e);
 #endif
 	EMISSION=(ciel*fr*0.80)*(1.0-e)+lueur*(0.25+caus*1.4)*(1.0-e)+lueur*e*0.5;
+	float op=clamp(mix(0.26,0.95,smoothstep(0.04,0.60,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	EMISSION+=base*0.42*jour*(1.0-e);
 #else
-	EMISSION+=base*0.30*jour*(1.0-fr)*(1.0-e);
+	EMISSION*=op; op=clamp(mix(0.08,0.95,smoothstep(0.08,0.66,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0); EMISSION+=base*0.30*jour*(1.0-fr)*(1.0-e)*op; ALBEDO*=op;
+	// eau claire : le fond se voit au travers, deplace par les rides, teinte par l'epaisseur d'eau et parcouru de lumiere
+	float reste=1.0-op;
+	if(reste>0.008){ // a 0.02, la lave du lit se coupait net la ou l'eau devient opaque
+		vec4 pf=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,max(textureLod(fond_ecran,SCREEN_UV,0.0).r,1e-6),1.0); pf/=pf.w; float ep=length(VERTEX)*max(pf.z/VERTEX.z-1.0,0.0);
+		vec2 w2=SCREEN_UV;
+		if(miroir>0.5){
+			// le lit est deplace a sa propre distance, pas a celle de la surface : l'oeil au ras de l'eau, il sortait de l'image et s'etirait en rayures
+			vec2 pl=clamp(wn.xz-gn.xz,vec2(-0.2),vec2(0.2))*min(ep,1.2)*0.5; vec4 c=PROJECTION_MATRIX*vec4(pf.xyz+(VIEW_MATRIX*vec4(pl.x,0.0,pl.y,0.0)).xyz,1.0); w2=c.xy/c.w*0.5+0.5;
+			vec4 p2=INV_PROJECTION_MATRIX*vec4(w2*2.0-1.0,max(textureLod(fond_ecran,w2,0.0).r,1e-6),1.0); if(p2.z/p2.w>VERTEX.z) w2=SCREEN_UV; // jamais la coque ni une main
+		}
+		vec3 T=pow(max(clair/max(clair.r,max(clair.g,clair.b)),0.001),vec3(min(ep,8.0)*0.45)); float tm=min(T.r,min(T.g,T.b));
+		float c2=pow(1.0-0.5*(texture(bruit,u*0.17+n*0.10+vec2(0.0,-temps_eau*0.02)).g+texture(bruit,u*0.23-n*0.08+vec2(0.37+temps_eau*0.013,-temps_eau*0.011)).g),7.0);
+		// la lave du lit eclaire d'elle-meme, l'eau n'eteint pas son rouge : 18 fois son vert, contre 2 a 5 fois pour le sable et le gres mouilles
+		vec3 lu=textureLod(ecran,w2,0.0).rgb; float lave=smoothstep(0.04,0.25,lu.r-5.0*max(lu.g,lu.b));
+		vec3 vu2=lu*mix(T,vec3(1.0),lave)*(0.90+1.4*c2*smoothstep(0.03,0.15,COLOR.r));
+		EMISSION+=(vu2-textureLod(ecran,SCREEN_UV,0.0).rgb*tm)*reste; op=1.0-tm*reste;
+	}
+	ALBEDO/=op; EMISSION/=op;
 #endif
 	ROUGHNESS=mix(0.09,0.7,e); SPECULAR=0.6; METALLIC=0.0;
-	ALPHA=clamp(mix(0.26,0.95,smoothstep(0.04,0.60,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0)*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2)*mix(1.0,smoothstep(0.02,0.20,COLOR.r+(m2.r-0.55)*0.55),COLOR.b); // les bords d'une chute s'effilochent
+	ALPHA=op*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2)*mix(1.0,smoothstep(0.02,0.20,COLOR.r+(m2.r-0.55)*0.55),COLOR.b); // les bords d'une chute s'effilochent
 }

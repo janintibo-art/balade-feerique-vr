@@ -44,17 +44,38 @@ void fragment(){
 	vec3 sb=sable*(0.75+0.4*t2.r);
 	col=mix(col,sb,COLOR.g*(1.0-veg*0.4)*smoothstep(0.35,0.7,wn.y));
 	// lit de la riviere et rive mouillee : plus sombre, plus frais
-	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),smoothstep(0.86,1.0,COLOR.g));
+	float lit=smoothstep(0.86,1.0,COLOR.g);
+	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),lit); lit*=smoothstep(0.60,0.85,wn.y);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	lit*=0.5; // ce rendu durcit les contrastes
+#endif
+	if(lit>0.0){ // galets dans du gravier, aux teintes de pierre et de sable du pays ; ils s'espacent sur la berge
+		vec3 ga=texture(bruit,wp.xz*0.95+(t2.rb-0.5)*0.07).rgb, gb=texture(bruit,wp.xz*0.36+(t2.br-0.5)*0.10+0.4).rgb;
+		float gros=smoothstep(0.13,0.24,gb.g+(ga.r-0.5)*0.10)*smoothstep(0.35,0.50,(t.b+t2.b)*0.5);
+		vec3 galet=mix(mix(roche_a,sable,0.30),mix(roche_b,sable,0.5),clamp(mix(ga.r*0.9+gb.r*0.5-0.25,gb.b*1.5+ga.r*0.4-0.55,gros),0.0,1.0));
+		galet*=mix(mix(0.42,0.86,smoothstep(0.02,0.30,ga.g)),mix(0.60,1.05,smoothstep(0.13,0.50,gb.g)),gros);
+		col=mix(col,galet,lit*mix(0.60,1.0,smoothstep(0.95,1.0,COLOR.g))*smoothstep(0.62,0.97,COLOR.g+(t2.r-0.5)*0.9));
+	}
 	ALBEDO=col*mix(0.55,1.0,COLOR.a);
 	AO=mix(0.35,1.0,COLOR.a); AO_LIGHT_AFFECT=0.75;
 	ROUGHNESS=mix(0.93,0.55,COLOR.g*0.6);
 	SPECULAR=0.25;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	// relief fin (pente de la hauteur a l'ecran)
-	float ht=mix(s2.r*0.16+s1.r*0.20-0.03*smoothstep(0.25,0.0,s1.g),t2.r*0.05+t3.r*0.012,max(veg,COLOR.g*smoothstep(0.35,0.7,wn.y)));
+	// relief fin. Le grain de la pierre est relu un peu plus loin, sur le plan qui lui fait face : les derivees d'ecran,
+	// par blocs de 2x2 points, le dessinaient en marches qui fourmillaient a chaque mouvement de tete
+	float doux=max(veg,COLOR.g*smoothstep(0.35,0.7,wn.y));
+	float ht=mix(s1.r*0.20-0.03*smoothstep(0.25,0.0,s1.g),t2.r*0.05+t3.r*0.012,doux);
+	bool haut=ky>0.5, cz=kx>0.5; vec2 ec=haut?vec2(0.31):vec2(0.23,0.34); vec3 wx=dFdx(wp)*2.0, wy=dFdy(wp)*2.0;
+	vec2 u=(haut?wp.xz:cz?wp.zy:wp.xy)*ec, ux=(haut?wx.xz:cz?wx.zy:wx.xy)*ec, uy=(haut?wy.xz:cz?wy.zy:wy.xy)*ec;
+	float h0=textureGrad(bruit,u,ux,uy).r, fo=0.10*(1.0-doux);
+	float hx=(textureGrad(bruit,u+ux,ux,uy).r-h0)*fo, hy=(textureGrad(bruit,u+uy,ux,uy).r-h0)*fo;
 	vec3 dpx=dFdx(VERTEX), dpy=dFdy(VERTEX); vec3 r1=cross(dpy,NORMAL), r2=cross(NORMAL,dpx); float det=dot(dpx,r1);
-	vec3 gr=sign(det)*(dFdx(ht)*r1+dFdy(ht)*r2);
+	vec3 gr=sign(det)*((dFdx(ht)+hx)*r1+(dFdy(ht)+hy)*r2);
 	NORMAL=normalize(abs(det)*NORMAL-gr*smoothstep(70.0,12.0,length(VERTEX)));
 #endif
-	EMISSION=lueur*smoothstep(0.10,0.0,s1.g)*(1.0-veg)*0.6*mix(1.0,smoothstep(0.50,0.66,texture(bruit,vec2((wp.x+wp.z)*0.011,wp.y*0.021)).r),lueur_part)+col*halo;
+	// la lave craquelle la roche en plaques ; la glace et le cristal y courent en filets, jamais en mailles fermees ni sur le sable
+	float ve=0.0;
+	if(lueur_part>0.95) ve=smoothstep(0.10,0.0,s1.g)*smoothstep(0.50,0.66,texture(bruit,vec2((wp.x+wp.z)*0.011,wp.y*0.021)).r);
+	else if(lueur.b>0.0) ve=1.7*smoothstep(0.12,0.0,texture(bruit,(kx>0.5?wp.zy:wp.xy)*vec2(0.055,0.085)+(s2.rb-0.5)*0.06).g)*smoothstep(0.35,0.60,s2.r)*mix(1.0,smoothstep(0.42,0.60,s1.b),lueur_part)*(1.0-COLOR.g*smoothstep(0.35,0.7,wn.y));
+	EMISSION=lueur*ve*(1.0-veg)*0.6+col*halo;
 }

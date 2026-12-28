@@ -25,7 +25,9 @@ void vertex(){
 	bords=CUSTOM0;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; gn=normalize(mat3(MODEL_MATRIX)*NORMAL); if(gn.y<0.0) gn=-gn;
 	float a=0.03+houle*COLOR.g*(1.0-COLOR.b); float s=-wp.z;
-	float o=sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7); crete=o*0.3125+0.5; VERTEX.y+=a*o*smoothstep(0.0,0.25,COLOR.r)+0.15*sin(wp.x*1.9+2.0*sin(wp.x*0.7))*COLOR.b*(1.0-COLOR.g);
+	float o=sin(s*0.9-temps_eau*2.6+wp.x*0.35)+0.6*sin(s*0.47+wp.x*0.8-temps_eau*1.7); crete=o*0.3125+0.5;
+	// pres des rives, un creux s'arrete 10 cm au-dessus du lit : plus bas, le fond percait la vague
+	VERTEX.y+=max(a*o*smoothstep(0.0,0.25,COLOR.r),-max(COLOR.r*2.2-0.10,0.0))+0.15*sin(wp.x*1.9+2.0*sin(wp.x*0.7))*COLOR.b*(1.0-COLOR.g);
 }
 void fragment(){
 	float vr=vitesse*2.3; vec2 u=UV;
@@ -45,7 +47,15 @@ void fragment(){
 	float caus=1.0-texture(bruit,u*0.17+n*0.10+vec2(0.0,-temps_eau*0.02)).g; caus*=caus; caus*=caus*caus;
 	vec3 base=mix(clair,profond,smoothstep(0.15,1.25,COLOR.r))*(0.66+0.34*caus*(1.0-COLOR.r*0.8));
 	vec3 c=base*(1.0-fr)*(L*0.72+0.34*jour)+ciel*fr*0.80*q_reflet+q_voile+lueur*(0.36+caus*0.55);
-	float sp=max(dot(r,q_dir),0.0); c+=q_soleil*COLOR.a*(pow(sp,420.0)*4.0+pow(sp,36.0)*0.06);
-	ALBEDO=mix(c,blanc,e);
-	ALPHA=clamp(mix(0.26,1.0,smoothstep(0.04,plein,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0)*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2)*flanc;
+	// l'astre a sa vraie taille dans l'eau ; le halo remplace le flou lumineux du PC
+	float sp=max(dot(r,q_dir),0.0), ec=pow(sp,1600.0)*3.0+pow(sp,220.0)*0.35; c+=q_soleil*COLOR.a*(ec+pow(sp,30.0)*0.10);
+	c=mix(c,blanc,e); float op=clamp(mix(0.26,1.0,smoothstep(0.04,plein,COLOR.r))+e+fr*0.5+COLOR.b,0.0,1.0);
+	if(plein>0.5 && COLOR.r<0.68){ // canyoning : on marche dans l'eau, elle est claire ; le fond s'y teinte selon l'epaisseur traversee
+		op=clamp(mix(0.12,1.0,smoothstep(0.06,0.68,COLOR.r))+e+fr*0.5+COLOR.b+ec*COLOR.a,0.0,1.0); float reste=1.0-op;
+		vec3 T=pow(max(clair/max(clair.r,max(clair.g,clair.b)),0.001),vec3(min(0.10+COLOR.r*1.8/max(vd.y,0.25),3.6))); float tm=sqrt(min(T.r,min(T.g,T.b))*reste);
+		// le melange se fait dans l'espace de l'ecran : les racines carrees imitent sa courbe
+		vec3 fd=L*0.16; c=max(sqrt((fd*T*(0.95+0.45*caus)+lueur*(0.42+0.50*caus))*reste+c*op)-sqrt(fd)*tm,0.0)/(1.001-tm); c*=c; op=1.0-tm;
+	}
+	ALBEDO=c;
+	ALPHA=op*smoothstep(0.0,0.05,COLOR.r+COLOR.b*0.2)*flanc;
 }
