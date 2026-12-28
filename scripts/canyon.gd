@@ -136,7 +136,7 @@ func actualiser(dt: float) -> void:
 			descente = lerpf(vit.y, clampf(v, 0.0, 2.6), 1.0 - exp(-8.0 * dt)); vit = Vector3(0, descente, 0)
 			attend = attend + dt if descente < 0.1 else 0.0
 			if attend > 2.0: attend = -8.0; indice.emit("Descendez main après main\n(ou gardez la gâchette, ou poussez le stick gauche)" if j.vr else "Gardez la touche avancer pour descendre")   # suspendu sans bouger : la consigne revient
-			oeil.y -= descente * dt; oeil.x = _xr(idx) + 0.05 * sin(temps * 1.1); tunnel = 0.25 * clampf(descente, 0, 1)
+			oeil.y -= descente * dt; oeil.x = _xr(idx) + 0.05 * sin(t_etat * 1.1); tunnel = 0.25 * clampf(descente, 0, 1)
 			if oeil.y < eau + 0.55: vit = tg * 0.5 + Vector3.DOWN * 0.9; plouf.emit(0.4, Vector3(oeil.x, eau, oeil.z)); _passer(); _va(E.PLONGEE)
 		E.GLISSE:
 			var c: Array = R.chutes[idx]; var pe := (R.eau_y(s - 0.4) - R.eau_y(s + 0.4)) / 0.8
