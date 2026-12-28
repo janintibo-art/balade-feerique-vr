@@ -50,10 +50,16 @@ void fragment(){
 	ROUGHNESS=mix(0.93,0.55,COLOR.g*0.6);
 	SPECULAR=0.25;
 #if CURRENT_RENDERER != RENDERER_COMPATIBILITY
-	// relief fin (pente de la hauteur a l'ecran)
-	float ht=mix(s2.r*0.16+s1.r*0.20-0.03*smoothstep(0.25,0.0,s1.g),t2.r*0.05+t3.r*0.012,max(veg,COLOR.g*smoothstep(0.35,0.7,wn.y)));
+	// relief fin. Le grain de la pierre est relu un peu plus loin, sur le plan qui lui fait face : les derivees d'ecran,
+	// par blocs de 2x2 points, le dessinaient en marches qui fourmillaient a chaque mouvement de tete
+	float doux=max(veg,COLOR.g*smoothstep(0.35,0.7,wn.y));
+	float ht=mix(s1.r*0.20-0.03*smoothstep(0.25,0.0,s1.g),t2.r*0.05+t3.r*0.012,doux);
+	bool haut=ky>0.5, cz=kx>0.5; vec2 ec=haut?vec2(0.31):vec2(0.23,0.34); vec3 wx=dFdx(wp)*2.0, wy=dFdy(wp)*2.0;
+	vec2 u=(haut?wp.xz:cz?wp.zy:wp.xy)*ec, ux=(haut?wx.xz:cz?wx.zy:wx.xy)*ec, uy=(haut?wy.xz:cz?wy.zy:wy.xy)*ec;
+	float h0=textureGrad(bruit,u,ux,uy).r, fo=0.10*(1.0-doux);
+	float hx=(textureGrad(bruit,u+ux,ux,uy).r-h0)*fo, hy=(textureGrad(bruit,u+uy,ux,uy).r-h0)*fo;
 	vec3 dpx=dFdx(VERTEX), dpy=dFdy(VERTEX); vec3 r1=cross(dpy,NORMAL), r2=cross(NORMAL,dpx); float det=dot(dpx,r1);
-	vec3 gr=sign(det)*(dFdx(ht)*r1+dFdy(ht)*r2);
+	vec3 gr=sign(det)*((dFdx(ht)+hx)*r1+(dFdy(ht)+hy)*r2);
 	NORMAL=normalize(abs(det)*NORMAL-gr*smoothstep(70.0,12.0,length(VERTEX)));
 #endif
 	EMISSION=lueur*smoothstep(0.10,0.0,s1.g)*(1.0-veg)*0.6*mix(1.0,smoothstep(0.50,0.66,texture(bruit,vec2((wp.x+wp.z)*0.011,wp.y*0.021)).r),lueur_part)+col*halo;
