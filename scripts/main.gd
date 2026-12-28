@@ -80,6 +80,7 @@ func _noir() -> void:
 	while joueur.fondu < 0.999: await get_tree().process_frame
 
 func _nettoyer() -> void:
+	bulle_t = 0.0   # un conseil de la partie d'avant ne revient pas dans la suivante
 	for n in ["rapide", "corde"]: sons.regler(n, 0.0)
 	for n in [bateau, pagayeur, canyon, course, panneau, decor_menu, vie, porte]:
 		if is_instance_valid(n): n.queue_free()
