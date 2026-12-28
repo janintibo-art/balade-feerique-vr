@@ -9,6 +9,8 @@ var arbres_places := {}  # ombres douces au sol
 var lueurs := {}         # tranche de riviere -> halos poses sur la roche [position, couleur, rayon]
 var coulees := []        # cascades et laves deja posees [s, cote, largeur]
 var joyaux := []         # grands cristaux a poser : maillage, puis tirages
+var trame := []          # terrain dessine : lignes, points, colonnes
+var voiles := FastNoiseLite.new()   # rideaux de plantes sur les parois
 var cimes := {}          # tranche de riviere -> cimes des arbres [s, cote, distance a la rive, hauteur]
 
 func mat(nom: String, par := {}) -> ShaderMaterial:
@@ -28,12 +30,13 @@ func construire(cle: String) -> Node3D:
 	m_feuil = mat("feuillage", {"atlas": load("res://assets/feuillage.png"), "lueur": b.get("feuille_lueur", 0.0), "jour": 0.40 if b.get("nuit", false) else 1.0, "givre": b.get("givre", 0.0)})
 	m_lum = mat("lumineux", {"force": b.get("eclat", 0.75)}); m_casc = mat("cascade", {"bruit": br, "lueur": 0.12 if b.get("nuit", false) else 0.05, "teinte": b.eau.clair.lerp(Color.WHITE, 0.6)})
 	var pe: Dictionary = b.eau.duplicate(); pe["bruit"] = br; pe["nrm"] = load("res://assets/eau.png"); pe["vitesse"] = clampf(b.courant, 0.8, 2.6); pe["jour"] = 0.5 if b.get("nuit", false) else 1.0; pe["houle"] = R.houle; m_eau = mat("eau", pe); m_lave = mat("lave", {"bruit": br})
+	voiles.seed = b.graine + 12; voiles.frequency = 0.05
 	precalcul(); foret(); gemmes()
 	if b.has("laves"): cascades()   # avant le terrain : la lave eclaire la roche
 	terrain(); eau(); rochers(); tapis()
 	if not b.has("laves"): cascades()
 	poser_gemmes(); arches(); iles(); merveilles(); montagnes()
-	orgues(); piliers(); glacons(); tunnels(); arcs()
+	orgues(); piliers(); glacons(); tunnels(); arcs(); murs()
 	return racine
 
 func precalcul() -> void:
@@ -85,6 +88,7 @@ func terrain() -> void:
 		for i in nc:
 			var x: float = c + (cols[i][0] * w + cols[i][1]) * k
 			P[j * nc + i] = Vector3(x, R.sol(x, s), -s)
+	trame = [L, P, nc]
 	var N := PackedVector3Array(); N.resize(P.size())
 	for j in L.size():
 		for i in nc:
@@ -92,10 +96,11 @@ func terrain() -> void:
 			var d := P[mini(j + 1, L.size() - 1) * nc + i] - P[maxi(j - 1, 0) * nc + i]
 			N[j * nc + i] = a.cross(d).normalized()
 			if N[j * nc + i].y < 0: N[j * nc + i] = -N[j * nc + i]
-	var pas := 36; var idx := 0
+	var pas := 36; var idx := 0; var perso := b.has("murs") or not lueurs.is_empty()
 	for j0 in range(0, L.size() - 1, pas):
 		var g := Geo.new(); var j1 := mini(j0 + pas, L.size() - 1)
 		for j in range(j0, j1 + 1):
+			var rid := [rideau(L[j], -1.0), rideau(L[j], 1.0)] if b.has("murs") else [[], []]
 			for i in nc:
 				var q := P[j * nc + i]; var t: float = absf(cols[i][1])
 				var s2 := -q.z
@@ -104,8 +109,13 @@ func terrain() -> void:
 				var om: float = 1.0
 				for dd in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
 					om -= 0.13 * minf(arbres_places.get(Vector2i(int(floor(q.x / 4.0)), int(floor(s2 / 4.0))) + dd, 0.0), 1.0)
-				if not lueurs.is_empty(): var hl := halo(q); g.perso.append_array([hl.x, hl.y, hl.z, 0.0])
-				g.p(q, N[j * nc + i], Vector2.ZERO, Color(1.0 - sab * 0.85, sab, clampf(0.5 + R.na.get_noise_2d(q.x * 3.0, s2 * 3.0), 0, 1), lumiere(q.x, s2, q.y) * maxf(om, 0.5)))
+				var lu := lumiere(q.x, s2, q.y)
+				if perso:
+					var hl := halo(q); var r: Array = rid[int(cols[i][0] > 0.0)]
+					if not r.is_empty() and t > 1.5 and t < 18.0:   # mousse : la roche verdit et s'eclaire autour des rideaux de plantes
+						var h: float = q.y - r[3]; hl += (b.murs.mousse as Vector3) * float(r[0]) * smoothstep(r[2] - 5.0, r[2] + 1.0, h) * (1.0 - smoothstep(r[1], r[1] + 5.0, h)) * (1.0 - lu) * (1.0 - smoothstep(0.6, 0.9, N[j * nc + i].y))
+					g.perso.append_array([hl.x, hl.y, hl.z, 0.0])
+				g.p(q, N[j * nc + i], Vector2.ZERO, Color(1.0 - sab * 0.85, sab, clampf(0.5 + R.na.get_noise_2d(q.x * 3.0, s2 * 3.0), 0, 1), lu * maxf(om, 0.5)))
 		var lit := Geo.new(); lit.perso = g.perso; lit.v = g.v; lit.n = g.n; lit.u = g.u; lit.c = g.c; var bas := exts.size() + 1
 		for j in j1 - j0:
 			for i in nc - 1:
@@ -726,3 +736,81 @@ func arcs() -> void:
 			for q in 2: g.p(d * r * (0.86 + 0.14 * q), Vector3.BACK, Vector2(k / 48.0, q), Color.WHITE)
 			if k > 0: var i := k * 2; g.quad(i - 2, i - 1, i + 1, i)
 		var m := mat("arc"); m.render_priority = 3; var mi := MeshInstance3D.new(); mi.mesh = g.maillage(m); mi.position = Vector3(R.cx(s), R.eau_y(s) + 0.6, -s); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ajoute(mi, "Arc%d" % n); n += 1
+
+## Coupe exacte du terrain dessine a la distance s : de la berge vers le large.
+func coupe(s: float, cote: float) -> PackedVector3Array:
+	var L: Array = trame[0]; var P: PackedVector3Array = trame[1]; var nc: int = trame[2]; var j := clampi(L.bsearch(s) - 1, 0, L.size() - 2); var v := clampf((s - L[j]) / (L[j + 1] - L[j]), 0.0, 1.0)
+	var out := PackedVector3Array(); var pas := 1 if cote > 0.0 else -1; var i := (nc - 7) / 2 + (6 if cote > 0.0 else 0); var a := j * nc
+	for k in 13:
+		out.append(P[a + i].lerp(P[a + nc + i], v)); var g := mini(i, i + pas); out.append(P[a + g].lerp(P[a + nc + g + 1], v)); i += pas
+	return out
+
+## Premier point de la coupe a la hauteur y, vu de la riviere. Vector3.INF si la paroi ne monte pas jusque-la.
+func paroi(c: PackedVector3Array, y: float) -> Vector3:
+	for k in c.size() - 1: if c[k].y <= y and c[k + 1].y > y: return c[k].lerp(c[k + 1], (y - c[k].y) / (c[k + 1].y - c[k].y))
+	return Vector3.INF
+
+## Hauteur du bord de la premiere falaise : la ou la pente se couche.
+func levre(c: PackedVector3Array) -> float:
+	for k in range(1, c.size() - 1):
+		var d := c[k + 1] - c[k]; if c[k].y > c[0].y + 4.0 and d.y < 0.9 * Vector2(d.x, d.z).length(): return c[k].y
+	return c[-1].y
+
+## Ou tombent les rideaux de feuillage : [abondance 0..1, haut, bas, eau, bord de la falaise, ombre 0..1], hauteurs au-dessus de l'eau. La paroi sombre en recoit davantage.
+func rideau(s: float, cote: float) -> Array:
+	if R.gorge(s) < 0.35 or R.tunnel(s - 8.0) > 0.02 or R.tunnel(s + 8.0) > 0.02: return []
+	var c := coupe(s, cote); var ye := maxf(R.eau_y(s - 3.0), R.eau_y(s + 3.0)); var bord := levre(c) - ye
+	if bord < 3.8: return []
+	var m := paroi(c, ye + minf(bord * 0.5, 8.0))
+	if m == Vector3.INF: return []
+	var ombre := 1.0 - lumiere(m.x, s, m.y); var luxe := smoothstep(-0.12, 0.40, voiles.get_noise_2d(s, cote * 400.0) + 0.27 * ombre)
+	for a in b.arches: luxe *= smoothstep(6.0, 10.0, absf(s - a))
+	var haut := minf(bord, 15.0 + 22.0 * voiles.get_noise_2d(s * 2.6 + 900.0, cote * 400.0))
+	return [luxe, haut, maxf(haut - (2.0 + 15.0 * luxe) * (0.75 + 0.9 * voiles.get_noise_2d(s * 11.0, cote * 400.0 + 70.0)), 3.0), ye, bord, ombre]
+
+## Jardins suspendus : des rideaux de feuillage tombent du bord des falaises, avec des fougeres dans les fissures et des grappes de fleurs.
+## b.murs = {feuilles, fougeres, fleurs : gammes de couleurs ; mousse : teinte donnee a la roche ; lueurs : [feuilles, fleurs] ; dense, fleuri : quantites ; glace : stalactites au lieu des feuilles}
+func murs() -> void:
+	if not b.has("murs"): return
+	var j: Dictionary = b.murs; rng = RandomNumberGenerator.new(); rng.seed = b.graine + 11
+	var atlas := {"atlas": load("res://assets/feuillage.png"), "jour": 0.40 if b.get("nuit", false) else 1.0, "givre": b.get("givre", 0.0)}
+	var mf := mat("feuillage", atlas); mf.set_shader_parameter("lueur", j.lueurs[0]); var mg := mat("feuillage", atlas); mg.set_shader_parameter("lueur", j.lueurs[1])
+	var gel: bool = j.get("glace", false)
+	var especes := [Plantes.stalactites(rng) if gel else Plantes.lierre(rng), Plantes.fougere(rng), Plantes.grappe(rng)]; var portes := anneaux(); var lots := {}
+	for cote: float in [-1.0, 1.0]:
+		var s := 6.0
+		while s < R.longueur - 6.0:
+			s += 1.35
+			var r := rideau(s, cote)
+			if r.is_empty(): continue
+			var luxe: float = r[0]; var y: float = r[1]; var ton := voiles.get_noise_2d(s * 2.6 + 900.0, cote * 400.0); var brin := voiles.get_noise_2d(s * 11.0, cote * 400.0 + 70.0)
+			while luxe > 0.10 and y > r[2]:
+				var f: float = (r[1] - y) / maxf(r[1] - r[2], 1.0)
+				if rng.randf() < smoothstep(0.05, 0.40, luxe) * (1.05 - 0.40 * f) * float(j.dense):
+					var s1 := s + rng.randf_range(-0.5, 0.5); var h := y + rng.randf_range(-0.4, 0.4); var e := rng.randf_range(0.85, 1.15) * lerpf(0.75, 1.35, luxe)
+					if pousse(lots, especes[0], 0, s1, cote, r[3] + h, e, j.feuilles, 0.6 + ton * 1.1 - 0.45 * f, portes) and rng.randf() < float(j.fleuri) * smoothstep(-0.25, 0.15, brin + ton): pousse(lots, especes[2], 2, s1 + rng.randf_range(-0.5, 0.5), cote, r[3] + h - 0.2, e, j.fleurs, 0.5 + brin, portes)
+				y -= 1.7
+			if not gel and rng.randf() < (0.07 + 0.17 * float(r[5])) * float(j.dense):   # une fissure : des touffes en ligne
+				var h0 := rng.randf_range(2.8, minf(r[4], 15.0)); var pente := rng.randf_range(-0.45, 0.45)
+				for k in 3 + rng.randi() % 6:
+					var u := (k + rng.randf_range(-0.35, 0.35)) * 0.6; var q := 1 if rng.randf() < 0.75 else 0; pousse(lots, especes[q], q, s + u, cote, r[3] + h0 + u * pente, rng.randf_range(0.40, 0.85) * (0.7 + 0.3 * q), j.fougeres, 0.5 + brin, portes)
+	for c in lots: multi(especes[c % 10], lots[c][0], lots[c][1], "Lianes%d" % c, m_lum if gel else (mg if c % 10 == 2 else mf), 0, 190, false)
+
+## Accroche une plante a la paroi dessinee, si la place est libre. e = taille, ton = 0..1 dans la gamme de couleurs.
+func pousse(lots: Dictionary, mesh: Mesh, k: int, s: float, cote: float, y: float, e: float, gamme: Array, ton: float, portes: Array) -> bool:
+	for q in coulees: if q[1] == cote and absf(s - q[0]) < q[2] * 0.5 + 1.4 * e: return false
+	for a in b.arches: if absf(s - a) < 7.0 + e and y < R.eau_y(s) + 21.0: return false
+	var g := coupe(s - 0.8 * e, cote); var m := coupe(s, cote); var d := coupe(s + 0.8 * e, cote); var p := paroi(m, y)
+	var pg := paroi(g, y); var pd := paroi(d, y); var ph := paroi(m, y + 0.8 * e); var pb := paroi(m, y - 0.8 * e)
+	if p == Vector3.INF or pg == Vector3.INF or pd == Vector3.INF or pb == Vector3.INF: return false
+	if ph == Vector3.INF: ph = p * 2.0 - pb
+	var x := (pd - pg).normalized() * -cote; var z := x.cross(ph - pb).normalized(); var bs := Basis(x, z.cross(x), z)
+	if z.y > 0.75: return false
+	var o := (p * 2.0 + pg + pd + ph + pb) / 6.0; var eau := maxf(R.eau_y(s - 3.0), R.eau_y(s + 3.0))
+	if o.distance_to(p) > 0.30: return false   # angle de la paroi : la plante flotterait
+	if o.y + mesh.get_aabb().position.y * e < eau + 2.8 and absf(R.ecart(o.x, s)) - R.demi_largeur(s) - 0.7 * e < 1.3: return false   # jamais a portee de tete
+	for r: Vector4 in portes: if Vector3(r.x, r.y, r.z).distance_to(o) < r.w + 1.6 * e: return false
+	var c := int(s / 40.0) * 10 + 100 + k; if not lots.has(c): lots[c] = [[], []]
+	var u := clampf(ton + rng.randf_range(-0.14, 0.14), 0.0, 0.999) * (gamme.size() - 1); var col: Color = (gamme[int(u)] as Color).lerp(gamme[int(u) + 1], u - int(u)); col = teinte(col, 0.10)
+	var l := sqrt(lerpf(0.42, 1.0, lumiere(o.x, -o.z, o.y))) if k < 2 else 1.0
+	lots[c][0].append(Transform3D((bs * Basis(Vector3(0, 0, 1), rng.randf_range(-0.22, 0.22))).scaled_local(Vector3(e, e, e)), o)); lots[c][1].append(Color(col.r * l, col.g * l, col.b * l)); return true
