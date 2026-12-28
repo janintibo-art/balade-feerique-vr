@@ -2,7 +2,13 @@
 build/
 android/
 addons/godotopenxrvendors/
-*.keystore
 *.tmp
 captures/*
 !captures/.gdignore
+# la clé qui signe le jeu ne doit jamais partir dans le dépôt
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.b64
+*.base64

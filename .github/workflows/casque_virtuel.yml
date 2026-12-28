@@ -2,10 +2,10 @@ name: Essai avec un casque virtuel
 
 # Lance le jeu dans une vraie séance OpenXR : Monado (moteur OpenXR libre) fournit un casque et deux manettes virtuels,
 # et le processeur dessine à la place de la carte graphique.
+# « Fabrication du jeu » appelle cet essai et attend son résultat avant de publier. Il se lance aussi à la main.
+# Pas de groupe « concurrency » ici : il pourrait arrêter la fabrication qui l'appelle.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['docs/**', 'README.md']
+  workflow_call:
   workflow_dispatch:
 
 permissions:

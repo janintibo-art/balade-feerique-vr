@@ -3,17 +3,21 @@ name: Fabrication du jeu
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "README.md"]
+    # Ces fichiers ne changent ni le jeu, ni sa page. Les notes de version, elles, sont le texte de la page : les corriger
+    # publie une nouvelle version. Pour corriger une page déjà publiée : gh release edit v0.2.N --notes-file docs/notes_de_version.md
+    paths-ignore: ["docs/captures/**", "README.md"]
   workflow_dispatch:
 
+# Un nouvel envoi remplace la fabrication en cours, mais seulement celle de sa branche
 concurrency:
-  group: fabrication
+  group: fabrication-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 env:
+  # après un changement de numéro, refaire docs/licences.txt : voir .github/scripts/licences.gd
   GODOT_VERSION: "4.7.2"
   VENDORS_VERSION: "5.1.0"
 
@@ -74,8 +78,12 @@ jobs:
         run: |
           (Get-Item jeu/BaladeFeerique_PCVR.exe).VersionInfo | Format-List ProductName, ProductVersion, CompanyName
           $p = Start-Process -FilePath jeu/BaladeFeerique_PCVR.exe -ArgumentList '--headless','--xr-mode','off','--','--verif' -PassThru -RedirectStandardOutput sortie.txt -RedirectStandardError erreurs.txt
-          if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Host "::error::le jeu ne s'est pas terminé" }
+          $null = $p.Handle   # sans cette lecture, ExitCode reste vide
+          $fini = $p.WaitForExit(420000)
+          if (-not $fini) { $p.Kill(); Write-Host "::error::le jeu ne s'est pas terminé" }
           Get-Content sortie.txt, erreurs.txt | Select-Object -First 80
+          if (-not $fini) { exit 1 }
+          if ($p.ExitCode -ne 0) { Write-Host "::error::le jeu a fini avec le code $($p.ExitCode)"; exit 1 }
           if (-not (Select-String -Path sortie.txt -Pattern 'VERIF TOUT BON' -Quiet)) { exit 1 }
 
   quest:
@@ -138,9 +146,14 @@ jobs:
           path: build/android/BaladeFeerique_Quest.apk
           if-no-files-found: error
 
+  casque:
+    name: Casque virtuel
+    uses: ./.github/workflows/casque_virtuel.yml
+
   publication:
     name: Page de téléchargement
-    needs: [windows, essai-windows, quest]
+    needs: [windows, essai-windows, quest, casque]
+    if: github.ref == 'refs/heads/main'   # sur une autre branche, on fabrique et on essaie sans rien publier
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -151,12 +164,14 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           path: paquets
+          pattern: BaladeFeerique-*   # sans les journaux et les photos du casque virtuel
           merge-multiple: true
 
-      - name: Publier le .exe et le .apk
+      - name: Publier le .exe, le .apk et les licences
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V="0.2.${{ github.run_number }}"
-          gh release create "v$V" paquets/BaladeFeerique_PCVR.exe paquets/BaladeFeerique_Quest.apk \
+          bash .github/scripts/version.sh "${{ github.run_number }}"
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          gh release create "v$V" paquets/BaladeFeerique_PCVR.exe paquets/BaladeFeerique_Quest.apk docs/licences.txt \
             --target "$GITHUB_SHA" --title "Balade féerique VR $V" --notes-file docs/notes_de_version.md

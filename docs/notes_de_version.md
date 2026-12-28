@@ -1,26 +1,29 @@
 **Kayak, canoë, rafting et canyoning en réalité virtuelle, avec deux modes de jeu : Balade et Extrême.**
 
-- `BaladeFeerique_PCVR.exe` : pour PC. Avec un casque branché (SteamVR, Quest Link, Virtual Desktop…), le jeu s'ouvre dans le casque. Sans casque, il se joue à l'écran, au clavier et à la souris.
-- `BaladeFeerique_Quest.apk` : pour Meta Quest 2 et Quest 3 (à installer avec SideQuest ou `adb install`, le casque étant en mode développeur).
+- `BaladeFeerique_PCVR.exe` : pour PC. Lancez d'abord le logiciel de votre casque (SteamVR, Quest Link, Virtual Desktop…), puis le jeu. Sans casque, il se joue à l'écran, au clavier et à la souris.
+- `BaladeFeerique_Quest.apk` : pour Meta Quest 2 et Quest 3. Il s'installe avec SideQuest, le casque étant en mode développeur : [voir les étapes](https://github.com/janintibo-art/balade-feerique-vr#installer).
 
 **Nouveau dans la version 0.2**
 
 - Mode Extrême : quatre nouveaux paysages (volcan, glaciers, canyon rouge, gouffre aux cristaux), grandes chutes, tyrolienne, portes de lumière, chrono, médailles et records.
-- Mode Balade : les quatre promenades d'origine, toujours sans chrono.
-- Les arbres, les falaises et l'aurore se reflètent dans l'eau (version PC).
-- L'eau vive est redessinée : crêtes blanches, dentelle d'écume, grandes chutes et brume à leur pied.
-- Les bateaux sont décorés : branches de cerisier sur le kayak, canoë en lames de cèdre, raft à coutures et lotus peint. Les gants et les pagaies sont redessinés.
-- Les manettes Index, Vive, Windows Mixed Reality, Cosmos et Focus 3 sont maintenant déclarées, en plus de celles des Quest et des Pico.
-- Sur PC, le jeu adapte seul la finesse de l'image pour rester fluide avec une carte graphique moins puissante.
-- Les bateaux tournent mieux quand on pagaie d'un seul côté ou au stick.
-- Les pales du kayak entrent droites dans l'eau avec la prise naturelle des manettes.
-- Le panneau d'arrivée reste devant soi quand le bateau glisse encore.
-- Le chrono du mode Extrême est fixé au bateau : il reste lisible dans les vagues.
-- La vue se recentre d'elle-même quand on met le casque après le lancement ou qu'on s'assoit au départ. Le jeu se met en pause quand on retire le casque, et se ferme quand on le quitte depuis SteamVR ou Quest Link.
+- Mode Balade : les quatre promenades d'origine, toujours sans chrono. Les lotus s'écartent devant le bateau.
+- L'eau vive est redessinée : crêtes blanches, dentelle d'écume, grandes chutes et brume à leur pied. Sur PC, les arbres, les falaises et l'aurore s'y reflètent.
+- Les bateaux, les pagaies et les gants sont redessinés : branches de cerisier sur le kayak, lames de cèdre pour le canoë, lotus peint sur le raft.
+- Les bateaux tournent mieux, les pales du kayak entrent droites dans l'eau et le raft ne reste plus coincé contre un rocher.
+- En canyoning, on avance avec une brasse naturelle. Le parcours Extrême est plus rapide.
+- En Extrême, vous avez environ 7 secondes pour lire les consignes au premier départ. Le chrono, fixé au bateau, reste lisible dans les vagues.
+- Le tunnel de confort se voit nettement quand ça va vite. Il se coupe dans le menu.
+- La vue se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ. À tout moment, gardez le stick droit enfoncé une demi-seconde.
+- Le jeu se met en pause quand on retire le casque ou, sans casque, quand on passe à une autre fenêtre. Au retour, les vagues sont toujours sous le bateau.
+- Le menu affiche le numéro de version et prévient quand aucun casque n'est trouvé.
+- Les manettes Index, Vive, Windows Mixed Reality, Cosmos et Focus 3 s'ajoutent à celles des Quest et des Pico.
+- Sur PC, le jeu baisse de lui-même la finesse de l'image si la carte graphique peine.
 - Sur Quest, tout se prépare pendant l'écran noir du chargement : l'image ne se fige plus au premier lancement.
 
-Le `.exe` n'a pas de signature payante : Windows peut afficher un avertissement au premier lancement.
+**À savoir avant d'installer**
 
-L'APK est signé avec une clé différente à chaque version : retirez l'ancienne version du casque avant d'installer la nouvelle.
+- Windows peut afficher « Windows a protégé votre ordinateur », car le fichier n'a pas de signature payante. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
+- Sur Quest, la signature change à chaque version : retirez l'ancienne version du casque avant d'installer la nouvelle. **Vos records et vos réglages sont alors effacés.**
+- Le jeu a été essayé avec un casque et des manettes virtuels, avec les réglages du PC et ceux du Quest. Ni le `.exe` ni l'`.apk` n'ont encore été essayés dans un vrai casque : [vos retours](https://github.com/janintibo-art/balade-feerique-vr/issues) sont précieux.
 
-Cette version a été essayée avec un casque et des manettes virtuels, en rendu PC et en rendu Quest. Elle n'a pas encore été essayée dans un vrai casque : vos retours sont précieux.
+Le jeu est fait avec [Godot Engine](https://godotengine.org/license), un moteur libre distribué sous licence MIT. Les licences des logiciels libres utilisés sont dans `licences.txt`.
