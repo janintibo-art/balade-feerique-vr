@@ -40,6 +40,8 @@ func _ready() -> void:
 			await get_tree().process_frame; img += 1
 		if a[0] == "menu":
 			if cible[0].begins_with("mode_"): m._choix(cible[0]); m.panneau.ouverture = 1.0
+			for l: Label3D in m.panneau.find_children("*", "Label3D", true, false):   # l'image montre le menu tel qu'on le voit dans le casque
+				if l.text.begins_with("Aucun casque"): l.hide(); (l.get_parent().get_child(l.get_index() - 1) as Node3D).hide()
 			for i in 20: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://captures/%s_%d.png" % [a[3], k - 3])
