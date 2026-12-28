@@ -222,9 +222,13 @@ func pied(s: float, cote: float, t: float) -> Vector3:
 	while q.y > R.eau_y(s) + 0.4 and t > -0.6: t -= 0.25; q = pt(s, cote, t)
 	return q
 
-## Ecarte un objet d'une chute de la rive : il se range a cote, jamais dans la nappe.
-func hors_chute(s: float, cote: float, large: float) -> float:
-	for q in coulees: if q[1] == cote and absf(s - q[0]) < q[2] * 0.5 + large: return q[0] + (q[2] * 0.5 + large) * (1.0 if s >= q[0] else -1.0)
+## Place libre la plus proche le long de la rive : ni dans la nappe d'une chute, ni dans le pied d'une arche.
+func degage(s: float, cote: float, large: float) -> float:
+	for k in 90:
+		var x := s + 0.25 * ((k + 1) / 2) * (1.0 if k % 2 == 0 else -1.0); var ok := true
+		for q in coulees: if q[1] == cote and absf(x - q[0]) < q[2] * 0.5 + large: ok = false
+		for a in b.arches: if absf(x - a) < 5.6 + large: ok = false
+		if ok: return x
 	return s
 
 func pente_ok(q: Vector3, mx: float) -> bool:
@@ -364,6 +368,7 @@ func cascades() -> void:
 		if sites.is_empty(): break
 		var feu: bool = k >= b.cascades
 		var s: float = sites.pop_at(rng.randi() % sites.size()); var cote := 1.0 if k % 2 == 0 else -1.0
+		for a in b.arches: if absf(s - a) < 9.5: s = a + (9.5 if s >= a else -9.5)   # a cote de l'arche, pas dans son pied
 		var l := rng.randf_range(3.4, 5.4); var pts := []; var t := 27.0; coulees.append([s, cote, l])
 		var tg := R.tangente(s); var large := [-1.6, 1.6] if feu else [-0.45 * l, -0.22 * l, 0.22 * l, 0.45 * l]
 		while t >= -1.2:
@@ -380,34 +385,37 @@ func cascades() -> void:
 		if c[2] < 6.0:
 			var s: float = c[0] + c[2]; embrun(Vector3(R.cx(s), R.eau_y(s) + 0.4, -s - 1.0), 2.4)
 
+## Arches de roche : deux piliers evases poses sur les rives, devant les parois, et une voute couverte de mousse.
 func arches() -> void:
 	var br := FastNoiseLite.new(); br.seed = b.graine; br.frequency = 0.16; br.fractal_octaves = 3
-	var n := 0
+	var n := 0; var garde := 0.9 if b.has("activites") else 0.25   # le pied laisse passer la coque, et en canyon le marcheur
 	for s in b.arches:
-		var c := R.cx(s); var W := R.demi_largeur(s) + 5.5; var y := R.eau_y(s); var H := 13.0 if W < 14 else 16.0
-		var lat := R.tangente(s).cross(Vector3.UP).normalized(); var g := Geo.new(); var prev := -1; var nq := 14
-		for k in 31:
-			var a := PI * k / 30.0; var ctr := Vector3(c, y - 2.0, -s) + lat * cos(a) * W + Vector3.UP * sin(a) * (H + 2.0)
-			var ra := lat * cos(a) + Vector3.UP * sin(a); var fw := lat.cross(Vector3.UP).normalized()
-			var ep := lerpf(3.6, 1.7, sin(a))
-			var st := g.v.size()
-			for q in nq + 1:
-				var an := TAU * (q % nq) / nq; var d := ra * cos(an) + fw * sin(an) * 1.25
-				var pos := ctr + d * ep; pos += d * br.get_noise_3dv(pos) * 1.8
-				g.p(pos, d, Vector2.ZERO, Color(smoothstep(-0.2, 0.7, d.y), 0, 0.5, lerpf(0.5, 1.0, smoothstep(-0.8, 0.5, d.y))))
-			if prev >= 0:
-				for q in nq: g.quad(prev + q, prev + q + 1, st + q + 1, st + q)
-			prev = st
+		var c := R.cx(s); var W := R.demi_largeur(s) + 4.0; var y := R.eau_y(s); var H := 13.0 if W < 12.5 else 16.0
+		var lat := R.tangente(s).cross(Vector3.UP).normalized(); var fw := lat.cross(Vector3.UP).normalized(); var g := Geo.new(); var nk := 44; var nq := 20
+		var peau := func(a: float, an: float) -> Vector3:
+			var d := (lat * cos(a) + Vector3.UP * sin(a)) * cos(an) + fw * sin(an) * 1.25
+			var pos := Vector3(c, y - 2.0, -s) + lat * cos(a) * W + Vector3.UP * sin(a) * (H + 2.0) + d * lerpf(4.6, 1.7, sin(a)); pos += d * br.get_noise_3dv(pos) * 1.8
+			var x := absf(R.ecart(pos.x, -pos.z)) - R.demi_largeur(-pos.z) - garde - 0.5 * absf(br.get_noise_3dv(pos * 2.3))
+			return pos + lat * signf(cos(a)) * ((sqrt(x * x + 0.16) - x) * 0.5 * smoothstep(5.0, 2.8, pos.y - y))
+		for k in nk + 1:
+			for q in nq:
+				var a := PI * k / nk; var an := TAU * q / nq; var pos: Vector3 = peau.call(a, an); var dy := sin(a) * cos(an)
+				if not lueurs.is_empty(): var hl := halo(pos); g.perso.append_array([hl.x, hl.y, hl.z, 0.0])
+				g.p(pos, Vector3.UP, Vector2.ZERO, Color(smoothstep(-0.2, 0.7, dy), 1.0 - smoothstep(0.1, 0.7, pos.y - y), 0.5, lerpf(0.5, 1.0, smoothstep(-0.8, 0.5, dy)) * lumiere(pos.x, -pos.z, pos.y)))
+				if k > 0: var i := g.v.size() - 1; var j := i - q + (q + 1) % nq; g.quad(i - nq, j - nq, j, i)
 		g.normales()
-		if g.n[7 * 0 + 15 * 15 + 0].dot(Vector3.UP) < 0.0:
+		if g.n[nk / 2 * nq].y < 0.0:
 			for q in g.n.size(): g.n[q] = -g.n[q]
 			for q in range(0, g.i.size(), 3): var z := g.i[q]; g.i[q] = g.i[q + 1]; g.i[q + 1] = z
 		var mi := MeshInstance3D.new(); mi.mesh = g.maillage(m_sol); ajoute(mi, "Arche%d" % n); n += 1
 		var T := []; var C := []; var m := Plantes.herbe()
-		for k in 60:
-			var a := rng.randf_range(0.5, PI - 0.5)
-			var pos := Vector3(c, y - 2.0, -s) + lat * cos(a) * (W - 1.2) + Vector3.UP * sin(a) * (H + 0.5) + Vector3(0, 0, rng.randf_range(-1.6, 1.6))
-			T.append(Transform3D(Basis(Vector3.RIGHT, PI).rotated(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.6, rng.randf_range(1.5, 5.0), 1.6)), pos)); C.append(teinte(b.herbe, 0.1))
+		for k in 60:   # touffes pendues sous la voute, racines dans la roche
+			var a := rng.randf_range(0.5, PI - 0.5); var dz := rng.randf_range(-1.6, 1.6); var tour := rng.randf() * TAU; var e := rng.randf_range(1.5, 5.0); var pos := Vector3.ZERO
+			for essai in 12:   # plus haut sous la voute si elle pend dans le passage
+				pos = peau.call(a, PI - asin(dz / (1.25 * lerpf(4.6, 1.7, sin(a))))) + Vector3.UP * 0.25
+				if pos.y - 0.66 * e > y + 2.9: break
+				a = lerpf(a, PI * 0.5, 0.12); e = maxf(e * 0.94, 1.5)
+			T.append(Transform3D(Basis(Vector3.RIGHT, PI).rotated(Vector3.UP, tour).scaled(Vector3(1.6, e, 1.6)), pos)); C.append(teinte(b.herbe, 0.1))
 		multi(m, T, C, "Lianes%d" % n, m_feuil, 0, 120, false)
 
 func iles() -> void:
@@ -445,12 +453,13 @@ func merveilles() -> void:
 	for k in b.cristaux:
 		var q := pt(rng.randf() * R.longueur, -1.0 if rng.randf() < 0.5 else 1.0, rng.randf_range(0.6, 5.0))
 		if not pente_ok(q, 1.1): continue
-		var cote := signf(R.ecart(q.x, -q.z)); var lat := R.tangente(-q.z).cross(Vector3.UP).normalized() * cote
+		var cote := signf(R.ecart(q.x, -q.z)); var lat := R.tangente(-q.z).cross(Vector3.UP).normalized() * cote; var ds := degage(-q.z, cote, 1.5) + q.z
 		var col: Color = cc[rng.randi() % cc.size()]; col.a = 0.0
 		for a in 3:
 			var bs := base_rot(lerpf(tc[0], tc[1], pow(rng.randf(), 1.0 if tc[1] < 3.0 else 1.8)), 0.5); var p := q + Vector3(rng.randfn() * 0.6, 0, rng.randfn() * 0.6)
 			# hors des chutes et du passage ; le pied suit le sol au bord d'une marche
-			p += R.tangente(-p.z) * (hors_chute(-p.z, cote, 0.9) + p.z); var sp := -p.z; p += lat * maxf(avance(po, bs, -lat, R.eau_y(sp) + 2.7 - p.y) + passage(sp, cote) - (absf(R.ecart(p.x, sp)) - R.demi_largeur(sp)), 0.0)
+			if ds != 0.0: p = pied(ds - p.z, cote, absf(R.ecart(p.x, -p.z)) - R.demi_largeur(-p.z))
+			var sp := -p.z; p += lat * maxf(avance(po, bs, -lat, R.eau_y(sp) + 2.7 - p.y) + passage(sp, cote) - (absf(R.ecart(p.x, sp)) - R.demi_largeur(sp)), 0.0)
 			p.y = minf(p.y, R.sol(p.x, sp)) - 0.15; T.append(Transform3D(bs, p)); C.append(col)
 	paquets(cm, T, C, "Cristaux", 140)
 	T = []; C = []
@@ -673,9 +682,9 @@ func gemmes() -> void:
 		var cote := -1.0 if k % 2 == 0 else 1.0; var libre := true
 		for c in R.chutes: if s > c[0] - 3.0 and s < c[0] + c[2] + 2.0: libre = false
 		if libre:
-			var col: Color = cc[r2.randi() % cc.size()]; var cl := col.srgb_to_linear(); col.a = 0.0; var n := 2 + r2.randi() % 3; var t0 := r2.randf_range(0.5, 2.2)
+			var ds := degage(s, cote, 1.6) - s; var col: Color = cc[r2.randi() % cc.size()]; var cl := col.srgb_to_linear(); col.a = 0.0; var n := 2 + r2.randi() % 3; var t0 := r2.randf_range(0.5, 2.2)
 			for a in n:
-				var e := lerpf(gm[1], gm[2], pow(r2.randf(), 1.3)) * (1.0 if a == 0 else 0.62); var s1 := s + r2.randfn() * 1.3 * (1 if a else 0); var t := t0 + r2.randfn() * 0.8 * (1 if a else 0); var q := pied(s1, cote, t); var lat := R.tangente(s).cross(Vector3.UP).normalized() * cote
+				var e := lerpf(gm[1], gm[2], pow(r2.randf(), 1.3)) * (1.0 if a == 0 else 0.62); var s1 := s + ds + r2.randfn() * 1.3 * (1 if a else 0); var t := t0 + r2.randfn() * 0.8 * (1 if a else 0); var q := pied(s1, cote, t); var lat := R.tangente(s).cross(Vector3.UP).normalized() * cote
 				var pen := r2.randf_range(-0.10, 0.42) * -cote; joyaux[1].append([s1, cote, t, e, pen, r2.randf() * TAU, col])
 				if a == 0: eclairer(q + Vector3.UP * e * 0.45 - lat * 0.6, Vector3(cl.r, cl.g, cl.b) * float(gm[3]), 4.5 + e * 1.15)
 		s += float(gm[0]) * r2.randf_range(0.7, 1.3); k += 1
@@ -685,7 +694,7 @@ func poser_gemmes() -> void:
 	if joyaux.is_empty(): return
 	var po := pointes_de(joyaux[0]); var T := []; var C := []
 	for x: Array in joyaux[1]:
-		var cote: float = x[1]; var e: float = x[3]; var s := hors_chute(x[0], cote, 0.35 * e + 0.3); var q := pied(s, cote, x[2]); var tg := R.tangente(s); var lat := tg.cross(Vector3.UP).normalized() * cote
+		var cote: float = x[1]; var e: float = x[3]; var s := degage(x[0], cote, 0.35 * e + 0.3); var q := pied(s, cote, x[2]); var tg := R.tangente(s); var lat := tg.cross(Vector3.UP).normalized() * cote
 		var bs := Basis(); var av := 99.0; var haut := R.eau_y(s) + 2.7 - q.y
 		for k in 36: # douze orientations, puis de moins en moins penche
 			var bk := (Basis(tg, float(x[4]) * (1.0 - 0.5 * (k / 12))) * Basis(Vector3.UP, float(x[5]) + k * TAU / 12.0)).scaled_local(Vector3(e, e, e)); var d := avance(po, bk, -lat, haut)
