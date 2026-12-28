@@ -812,8 +812,7 @@ func murs() -> void:
 
 ## Accroche une plante a la paroi dessinee, si la place est libre. e = taille, ton = 0..1 dans la gamme de couleurs.
 func pousse(lots: Dictionary, mesh: Mesh, k: int, s: float, cote: float, y: float, e: float, gamme: Array, ton: float, portes: Array) -> bool:
-	for q in coulees: if q[1] == cote and absf(s - q[0]) < q[2] * 0.5 + 1.4 * e: return false
-	for a in b.arches: if absf(s - a) < 7.0 + e and y < R.eau_y(s) + 21.0: return false
+	for q in coulees: if q[1] == cote and absf(s - q[0]) < q[2] * 0.6 + 1.6 * e: return false
 	var g := coupe(s - 0.8 * e, cote); var m := coupe(s, cote); var d := coupe(s + 0.8 * e, cote); var p := paroi(m, y)
 	var pg := paroi(g, y); var pd := paroi(d, y); var ph := paroi(m, y + 0.8 * e); var pb := paroi(m, y - 0.8 * e)
 	if p == Vector3.INF or pg == Vector3.INF or pd == Vector3.INF or pb == Vector3.INF: return false
@@ -822,6 +821,7 @@ func pousse(lots: Dictionary, mesh: Mesh, k: int, s: float, cote: float, y: floa
 	if z.y > 0.75: return false
 	var o := (p * 2.0 + pg + pd + ph + pb) / 6.0; var eau := maxf(R.eau_y(s - 3.0), R.eau_y(s + 3.0))
 	if o.distance_to(p) > 0.30: return false   # angle de la paroi : la plante flotterait
+	for a in b.arches: if y < eau + 21.0 and absf(s - a) < 20.0 and absf((o - Vector3(R.cx(a), 0, -a)).dot(R.tangente(a))) < 7.0 + 1.4 * e: return false   # le pied de l'arche
 	if o.y + mesh.get_aabb().position.y * e < eau + 2.8 and absf(R.ecart(o.x, s)) - R.demi_largeur(s) - 0.7 * e < 1.3: return false   # jamais a portee de tete
 	for r: Vector4 in portes: if Vector3(r.x, r.y, r.z).distance_to(o) < r.w + 1.6 * e: return false
 	var c := int(s / 40.0) * 10 + 100 + k; if not lots.has(c): lots[c] = [[], []]
