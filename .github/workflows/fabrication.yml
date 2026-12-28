@@ -3,7 +3,9 @@ name: Fabrication du jeu
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "README.md"]
+    # Ces fichiers ne changent ni le jeu, ni sa page. Les notes de version, elles, sont le texte de la page : les corriger
+    # publie une nouvelle version. Pour corriger une page déjà publiée : gh release edit v0.2.N --notes-file docs/notes_de_version.md
+    paths-ignore: ["docs/captures/**", "README.md"]
   workflow_dispatch:
 
 # Un nouvel envoi remplace la fabrication en cours, mais seulement celle de sa branche
