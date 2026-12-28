@@ -75,6 +75,56 @@ static func fleur(rng: RandomNumberGenerator) -> ArrayMesh:
 		g.carte(pos, dr * s, up * s, Vector3.UP, Vector2(1, 1), Color(1, 0, 1, 0.6), Color(0.9, 0, 1, 0.6))
 	return g.maillage()
 
+## Plantes de paroi : x le long du mur, y vers le haut, z vers le vide.
+## Coussin de feuilles bombe (il se voit aussi de biais, en longeant le mur), d'ou pendent des rameaux.
+static func lierre(rng: RandomNumberGenerator) -> ArrayMesh:
+	var g := Geo.new(); var coeur := RandomNumberGenerator.new(); coeur.seed = 7   # tirages a part : les plantes deja posees ne changent pas de place
+	for k in 7:   # tournees vers la riviere : couchees vers le ciel ou de cote, elles ne montraient que leur tranche
+		var a := TAU * k / 6.0 + rng.randf_range(-0.25, 0.25); var r := 0.0 if k == 6 else rng.randf_range(0.52, 0.80); var pos := Vector3(cos(a) * r, sin(a) * r, 0.40 - 0.31 * r + rng.randf_range(-0.04, 0.04))
+		_feuilles(g, rng, pos, Vector3(cos(a) * r * 0.95, sin(a) * r * 0.20 + 0.04, 0.62), rng.randf_range(0.48, 0.64), 0.94 - 0.34 * r + 0.20 * sin(a) * r, 0.3)
+	for p: Vector3 in [Vector3(-0.26, 0.14, 0.13), Vector3(0.30, -0.06, 0.13), Vector3(-0.10, -0.52, 0.24)]:   # le coeur sombre, contre la roche : sans lui la touffe dessine un fer a cheval
+		_feuilles(g, coeur, p, Vector3(p.x * 1.2, 0.08, 0.9), 0.52 if p.y < -0.3 else 0.62, 0.74 if p.y < -0.3 else 0.54, 0.3)
+	for k in 4:
+		var x := lerpf(-0.80, 0.80, k / 3.0) + rng.randf_range(-0.16, 0.16); var y := rng.randf_range(-0.85, -0.35); var e := rng.randf_range(0.30, 0.42)
+		for i in 3:
+			_feuilles(g, rng, Vector3(x, y, 0.26 - 0.04 * i), Vector3(rng.randf_range(-0.9, 0.9), 0.1, 0.8), e, 0.66 + 0.12 * i, 0.45 + 0.27 * i)
+			y -= e * 0.92; x += rng.randf_range(-0.07, 0.07); e *= 0.78   # chaque touffe recouvre la suivante : pas de boules isolees
+	return g.maillage()
+
+static func _feuilles(g: Geo, rng: RandomNumberGenerator, pos: Vector3, vers: Vector3, e: float, l: float, souple: float) -> void:
+	var f := vers.normalized(); var dr := f.cross(Vector3(rng.randf_range(-0.6, 0.6), 1.0, 0.1)).normalized(); var q := rng.randf()
+	g.carte(pos, dr * e, dr.cross(f) * e, (f + Vector3(0, 0.35, 0)).normalized(), Vector2(0, 0), Color(minf(l + 0.14, 1.0), q, 1, souple), Color(l - 0.24, q, 1, souple))
+
+## Fougere des fissures : des palmes qui jaillissent du mur et retombent.
+static func fougere(rng: RandomNumberGenerator) -> ArrayMesh:
+	var g := Geo.new()
+	for k in 8:
+		var a := lerpf(-2.5, 2.5, k / 7.0) + rng.randf_range(-0.2, 0.2); var l := lerpf(1.05, 0.55, absf(a) / 2.5) * rng.randf_range(0.85, 1.15); var d := Vector3(sin(a), -cos(a), 0.0); var q := rng.randf() * 0.6
+		var p1 := (d * 0.55 + Vector3(0, 0.40, 0.80)) * l * 0.42; var p2 := p1 + (d * 0.55 + Vector3(0, -0.55, 0.40)) * l * 0.40; var p3 := p2 + (d * 0.25 + Vector3(0, -1.0, -0.05)) * l * 0.30
+		g.palme([Vector3(0, 0, -0.05), p1, p2, p3], Vector3(cos(a), sin(a), 0.25).normalized() * l * 0.20, Vector3(d.x * 0.5, 0.7, 0.6).normalized(), Vector2(1, 0), Color(0.30, q, 1, 0.0), Color(1.0, q, 1, 0.6))
+	return g.maillage()
+
+## Grappe de fleurs pendue, comme une glycine.
+static func grappe(rng: RandomNumberGenerator) -> ArrayMesh:
+	var g := Geo.new()
+	for k in 13:
+		var u := k / 12.0; var a := k * 2.4; var r := lerpf(0.30, 0.05, u) * rng.randf_range(0.7, 1.1); var f := Vector3(cos(a) * 0.8, rng.randf_range(-0.3, 0.4), 0.55 + sin(a) * 0.45).normalized()
+		var dr := f.cross(Vector3(0.1, 1, 0)).normalized().rotated(f, rng.randf() * TAU); var e := lerpf(0.11, 0.055, u) * rng.randf_range(0.85, 1.15)
+		g.carte(Vector3(cos(a) * r, 0.1 - u * 1.05, 0.46 + sin(a) * r * 0.7), dr * e, dr.cross(f) * e, Vector3(0, 0.5, 0.86), Vector2(1, 1), Color(1, 0, 1, 0.3 + 0.7 * u), Color(0.85, 0, 1, 0.3 + 0.7 * u))
+	return g.maillage()
+
+## Rideau de stalactites : la glace remplace les plantes la ou tout gele.
+static func stalactites(rng: RandomNumberGenerator) -> ArrayMesh:
+	var g := Geo.new()
+	for k in 15:
+		var x := lerpf(-1.05, 1.05, k / 14.0) + rng.randf_range(-0.09, 0.09); var l := rng.randf_range(0.5, 1.1) * (rng.randf_range(1.6, 2.5) if k % 4 == 2 else 1.0); var r := 0.045 + 0.030 * l
+		var y := 0.60 - 0.60 * x * x + rng.randf_range(-0.16, 0.16); var z := rng.randf_range(0.03, 0.18); var bout := g.p(Vector3(x + rng.randf_range(-0.04, 0.04), y - l, z + 0.08), Vector3(0, -0.4, 0.9), Vector2.ZERO, Color(1, 1, 1, 1.0)); var prec := 0
+		for q in 5:
+			var a := TAU * (q + 0.5) / 4.0; var d := Vector3(cos(a), 0, sin(a)); var c := 0.72 + 0.20 * (q % 2); var i := g.p(Vector3(x, y, z - 0.13) + d * r, (d + Vector3(0, 0.1, 0)).normalized(), Vector2.ZERO, Color(c * 0.30, c * 0.62, c, 1.0))
+			if q > 0: g.tri(prec, bout, i)
+			prec = i
+	return g.maillage()
+
 static func rocher(graine: int, sub := 3) -> ArrayMesh:
 	var g := Geo.icosphere(sub)
 	var b := FastNoiseLite.new(); b.seed = graine; b.frequency = 0.55; b.fractal_octaves = 3

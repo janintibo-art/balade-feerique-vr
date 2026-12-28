@@ -58,6 +58,15 @@ func carte(centre: Vector3, droite: Vector3, haut: Vector3, nor: Vector3, case_:
 	var e := p(centre - droite - haut, nor, o + Vector2(0, w), c_bas)
 	quad(a, b, d, e)
 
+## Palme : une case de l'atlas couchee le long d'un trace, du pied vers la pointe.
+func palme(pts: Array, cote: Vector3, nor: Vector3, case_: Vector2, pied: Color, pointe: Color) -> void:
+	var o := case_ * 0.5 + Vector2(0.004, 0.004); var prev := []
+	for k in pts.size():
+		var u := float(k) / (pts.size() - 1); var cl := pied.lerp(pointe, u); var y := o.y + 0.492 * (1.0 - u)
+		var r := [p(pts[k] - cote, nor, Vector2(o.x, y), cl), p(pts[k] + cote, nor, Vector2(o.x + 0.492, y), cl)]
+		if k > 0: quad(prev[0], prev[1], r[1], r[0])
+		prev = r
+
 static func icosphere(sub: int) -> Geo:
 	var g := Geo.new()
 	var t := (1.0 + sqrt(5.0)) / 2.0

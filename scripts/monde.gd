@@ -105,6 +105,9 @@ func alleger(decor: Node) -> void:
 		var nom := String(n.name); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if nom.begins_with("Lit") and Biomes.genre(cle) != "canyoning": n.visible = false   # fond cache par l'eau profonde
 		for k in PORTEES: if nom.begins_with(k): n.visibility_range_end = PORTEES[k][niveau]
+		if nom.begins_with("Lianes"):   # la portee compte depuis le centre du lot (40 m) : charge 30 m plus tot, il ne surgit plus d'un bloc
+			n.visibility_range_end += 30.0
+			if int(nom) >= 100: (n.material_override as ShaderMaterial).set_shader_parameter("pousse", PORTEES.Lianes[niveau])   # et chaque plante de paroi grandit a son tour
 		if n is MultiMeshInstance3D:
 			var mm: MultiMesh = n.multimesh; var part := 1.0
 			if nom.begins_with("ArbresL"): n.visibility_range_begin = PRES[niveau]; n.visibility_range_end = [240.0, 330.0, 420.0][niveau]
