@@ -6,8 +6,9 @@ on:
     paths-ignore: ["docs/**", "README.md"]
   workflow_dispatch:
 
+# Un nouvel envoi remplace la fabrication en cours, mais seulement celle de sa branche
 concurrency:
-  group: fabrication
+  group: fabrication-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -145,6 +146,7 @@ jobs:
   publication:
     name: Page de téléchargement
     needs: [windows, essai-windows, quest, casque]
+    if: github.ref == 'refs/heads/main'   # sur une autre branche, on fabrique et on essaie sans rien publier
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
