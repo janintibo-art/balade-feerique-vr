@@ -1,13 +1,14 @@
 class_name Fabrique extends RefCounted
 ## Construit le decor d'un biome (une seule fois, a la fabrication du jeu ; le resultat est enregistre).
-var R: Riviere; var b: Dictionary; var racine: Node3D
+var R: Riviere; var b: Dictionary; var racine: Node3D; var monde := ""
 var rng := RandomNumberGenerator.new()
 var soleil: Vector3
 var gx0 := 0.0; var gw := 0; var gh := 0; var gpas := 4.0; var grille := PackedFloat32Array()
 var m_sol: ShaderMaterial; var m_feuil: ShaderMaterial; var m_lum: ShaderMaterial; var m_casc: ShaderMaterial; var m_eau: ShaderMaterial; var m_lave: ShaderMaterial
 var arbres_places := {}  # ombres douces au sol
 var lueurs := {}         # tranche de riviere -> halos poses sur la roche [position, couleur, rayon]
-var coulees := []        # cascades et laves deja posees [s, cote]
+var coulees := []        # cascades et laves deja posees [s, cote, largeur]
+var joyaux := []         # grands cristaux a poser : maillage, puis tirages
 var cimes := {}          # tranche de riviere -> cimes des arbres [s, cote, distance a la rive, hauteur]
 
 func mat(nom: String, par := {}) -> ShaderMaterial:
@@ -19,7 +20,7 @@ func ajoute(n: Node3D, nom: String) -> void:
 	n.name = nom; racine.add_child(n, true); n.owner = racine
 
 func construire(cle: String) -> Node3D:
-	b = Biomes.tous()[cle]; R = Riviere.new(b); rng.seed = b.graine
+	monde = cle; b = Biomes.tous()[cle]; R = Riviere.new(b); rng.seed = b.graine
 	racine = Node3D.new(); racine.name = "Decor"
 	var bs := Basis.from_euler(Vector3(deg_to_rad(b.soleil.x), deg_to_rad(b.soleil.y), 0)); soleil = bs.z.normalized()
 	var br := load("res://assets/bruit.png")
@@ -31,7 +32,7 @@ func construire(cle: String) -> Node3D:
 	if b.has("laves"): cascades()   # avant le terrain : la lave eclaire la roche
 	terrain(); eau(); rochers(); tapis()
 	if not b.has("laves"): cascades()
-	arches(); iles(); merveilles(); montagnes()
+	poser_gemmes(); arches(); iles(); merveilles(); montagnes()
 	orgues(); piliers(); glacons(); tunnels(); arcs()
 	return racine
 
@@ -197,6 +198,35 @@ func pt(s: float, cote: float, t: float) -> Vector3:
 	var x := R.cx(s) + cote * (R.demi_largeur(s) + t) * k
 	return Vector3(x, R.sol(x, s), -s)
 
+## Distance a la rive (negative = au-dessus de l'eau) a partir de laquelle rien ne gene : ni la coque ni la tete, ni le marcheur du canyon.
+func passage(s: float, cote: float) -> float:
+	if not b.has("activites"): return -0.10 if Biomes.genre(monde) == "rafting" else -0.30
+	var lim := R.demi_largeur(s) + 0.35; var k := sqrt(1.0 + pow(R.dcx(s), 2.0))   # meme limite que dans canyon.gd
+	while lim > 0.8 and maxf(R.sol(R.cx(s) + cote * (lim + 0.6) * k, s), R.sol(R.cx(s - 0.5) + cote * (lim + 0.6) * k, s - 0.5)) > R.eau_y(s) + 0.75: lim -= 0.25
+	return lim - R.demi_largeur(s) + 0.30
+
+## De combien les pointes d'un cristal depassent de son pied vers la riviere, a hauteur de joueur.
+func avance(pointes: PackedVector3Array, bs: Basis, vers: Vector3, haut: float) -> float:
+	var d := 0.0
+	for p in pointes: var q := bs * p; if q.y < haut: d = maxf(d, q.dot(vers))
+	return d
+
+func pointes_de(m: ArrayMesh) -> PackedVector3Array:
+	var v: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var r := PackedVector3Array()
+	for k in range(0, v.size(), 5): r.append(v[k]); r.append(v[k + 2]); r.append(v[k + 4])
+	return r
+
+## Point de la rive ou poser un cristal : la paroi monte des le bord, alors le pied redescend vers l'eau au lieu de rester accroche en l'air.
+func pied(s: float, cote: float, t: float) -> Vector3:
+	var q := pt(s, cote, t)
+	while q.y > R.eau_y(s) + 0.4 and t > -0.6: t -= 0.25; q = pt(s, cote, t)
+	return q
+
+## Ecarte un objet d'une chute de la rive : il se range a cote, jamais dans la nappe.
+func hors_chute(s: float, cote: float, large: float) -> float:
+	for q in coulees: if q[1] == cote and absf(s - q[0]) < q[2] * 0.5 + large: return q[0] + (q[2] * 0.5 + large) * (1.0 if s >= q[0] else -1.0)
+	return s
+
 func pente_ok(q: Vector3, mx: float) -> bool:
 	var dx := R.sol(q.x + 0.7, -q.z) - R.sol(q.x - 0.7, -q.z); var dz := R.sol(q.x, -q.z + 0.7) - R.sol(q.x, -q.z - 0.7)
 	return Vector2(dx, dz).length() / 1.4 < mx
@@ -326,7 +356,7 @@ func cascades() -> void:
 			q.y = maxf(q.y, R.eau_y(s)) + 0.30
 			if pts.size() > 0: q.y = minf(q.y, pts[-1].y - 0.02)
 			pts.append(q); t -= 0.8
-		var l := rng.randf_range(3.4, 5.4)
+		var l := rng.randf_range(3.4, 5.4); coulees[-1].append(l)
 		if feu: for q in range(0, pts.size(), 3): eclairer(pts[q] + Vector3.UP * 1.5, Vector3(2.6, 0.75, 0.16), 9.0)
 		bande(pts, tg, l * (0.45 if feu else 0.75), l * (0.8 if feu else 1.0), ("Lave%d" if feu else "Cascade%d") % n, false, m_lave if feu else m_casc); n += 1
 		var bas := pt(s, cote, -1.0); bas.y = R.eau_y(s) + 0.3; embrun(bas, 2.6)
@@ -394,14 +424,18 @@ func iles() -> void:
 
 func merveilles() -> void:
 	# cristaux
-	var cm := Plantes.cristal(rng); var T := []; var C := []
+	var cm := Plantes.cristal(rng); var po := pointes_de(cm); var T := []; var C := []
 	var cc: Array = b.get("cristaux_c", [Color(0.45, 0.9, 1.0), Color(0.75, 0.5, 1.0), Color(1.0, 0.55, 0.85), Color(0.5, 1.0, 0.8)]); var tc: Array = b.get("cristaux_taille", [0.8, 2.4])
 	for k in b.cristaux:
 		var q := pt(rng.randf() * R.longueur, -1.0 if rng.randf() < 0.5 else 1.0, rng.randf_range(0.6, 5.0))
 		if not pente_ok(q, 1.1): continue
+		var cote := signf(R.ecart(q.x, -q.z)); var lat := R.tangente(-q.z).cross(Vector3.UP).normalized() * cote
 		var col: Color = cc[rng.randi() % cc.size()]; col.a = 0.0
 		for a in 3:
-			T.append(Transform3D(base_rot(lerpf(tc[0], tc[1], pow(rng.randf(), 1.0 if tc[1] < 3.0 else 1.8)), 0.5), q + Vector3(rng.randfn() * 0.6, -0.15, rng.randfn() * 0.6))); C.append(col)
+			var bs := base_rot(lerpf(tc[0], tc[1], pow(rng.randf(), 1.0 if tc[1] < 3.0 else 1.8)), 0.5); var p := q + Vector3(rng.randfn() * 0.6, 0, rng.randfn() * 0.6)
+			# hors des chutes et du passage ; le pied suit le sol au bord d'une marche
+			p += R.tangente(-p.z) * (hors_chute(-p.z, cote, 0.9) + p.z); var sp := -p.z; p += lat * maxf(avance(po, bs, -lat, R.eau_y(sp) + 2.7 - p.y) + passage(sp, cote) - (absf(R.ecart(p.x, sp)) - R.demi_largeur(sp)), 0.0)
+			p.y = minf(p.y, R.sol(p.x, sp)) - 0.15; T.append(Transform3D(bs, p)); C.append(col)
 	paquets(cm, T, C, "Cristaux", 140)
 	T = []; C = []
 	var ch := Plantes.champignon()
@@ -613,7 +647,7 @@ func halo(q: Vector3) -> Vector3:
 func gemmes() -> void:
 	if b.has("laves"): lueurs[-1000] = []   # les coulees de lave eclairent aussi
 	if not b.has("gemmes"): return
-	var gm: Array = b.gemmes; var r2 := RandomNumberGenerator.new(); r2.seed = b.graine + 31; var cm := Plantes.cristal(r2); var T := []; var C := []; var cc: Array = b.get("cristaux_c", [Color(0.20, 0.85, 1.0), Color(0.68, 0.36, 1.0), Color(1.0, 0.36, 0.78), Color(0.30, 1.0, 0.72)])
+	var gm: Array = b.gemmes; var r2 := RandomNumberGenerator.new(); r2.seed = b.graine + 31; joyaux = [Plantes.cristal(r2), []]; var cc: Array = b.get("cristaux_c", [Color(0.20, 0.85, 1.0), Color(0.68, 0.36, 1.0), Color(1.0, 0.36, 0.78), Color(0.30, 1.0, 0.72)])
 	var s := 10.0; var k := 0
 	while s < R.longueur - 4.0:
 		var cote := -1.0 if k % 2 == 0 else 1.0; var libre := true
@@ -621,12 +655,27 @@ func gemmes() -> void:
 		if libre:
 			var col: Color = cc[r2.randi() % cc.size()]; var cl := col.srgb_to_linear(); col.a = 0.0; var n := 2 + r2.randi() % 3; var t0 := r2.randf_range(0.5, 2.2)
 			for a in n:
-				var e := lerpf(gm[1], gm[2], pow(r2.randf(), 1.3)) * (1.0 if a == 0 else 0.62); var q := pt(s + r2.randfn() * 1.3 * (1 if a else 0), cote, t0 + r2.randfn() * 0.8 * (1 if a else 0)); var lat := R.tangente(s).cross(Vector3.UP).normalized() * cote
-				var bs := Basis(R.tangente(s), r2.randf_range(-0.10, 0.42) * -cote) * Basis(Vector3.UP, r2.randf() * TAU)
-				T.append(Transform3D(bs.scaled_local(Vector3(e, e, e)), q - Vector3(0, e * 0.10, 0) + lat * 0.2)); C.append(col)
+				var e := lerpf(gm[1], gm[2], pow(r2.randf(), 1.3)) * (1.0 if a == 0 else 0.62); var s1 := s + r2.randfn() * 1.3 * (1 if a else 0); var t := t0 + r2.randfn() * 0.8 * (1 if a else 0); var q := pied(s1, cote, t); var lat := R.tangente(s).cross(Vector3.UP).normalized() * cote
+				var pen := r2.randf_range(-0.10, 0.42) * -cote; joyaux[1].append([s1, cote, t, e, pen, r2.randf() * TAU, col])
 				if a == 0: eclairer(q + Vector3.UP * e * 0.45 - lat * 0.6, Vector3(cl.r, cl.g, cl.b) * float(gm[3]), 4.5 + e * 1.15)
 		s += float(gm[0]) * r2.randf_range(0.7, 1.3); k += 1
-	paquets(cm, T, C, "Gemmes", 220)
+
+## Une fois les chutes connues : chaque cristal se range a cote d'elles et penche ses pointes le long de la rive, pas au-dessus du passage.
+func poser_gemmes() -> void:
+	if joyaux.is_empty(): return
+	var po := pointes_de(joyaux[0]); var T := []; var C := []
+	for x: Array in joyaux[1]:
+		var cote: float = x[1]; var e: float = x[3]; var s := hors_chute(x[0], cote, 0.35 * e + 0.3); var q := pied(s, cote, x[2]); var tg := R.tangente(s); var lat := tg.cross(Vector3.UP).normalized() * cote
+		var bs := Basis(); var av := 99.0; var haut := R.eau_y(s) + 2.7 - q.y
+		for k in 36: # douze orientations, puis de moins en moins penche
+			var bk := (Basis(tg, float(x[4]) * (1.0 - 0.5 * (k / 12))) * Basis(Vector3.UP, float(x[5]) + k * TAU / 12.0)).scaled_local(Vector3(e, e, e)); var d := avance(po, bk, -lat, haut)
+			if d < av - 0.05: av = d; bs = bk
+		var rec := av + passage(s, cote) - (absf(R.ecart(q.x, s)) - R.demi_largeur(s))
+		if rec > 1.8: var f := clampf(1.0 - (rec - 1.8) / av, 0.6, 1.0); rec -= av * (1.0 - f); e *= f; bs = bs.scaled(Vector3(f, f, f))   # trop gros pour cette rive
+		q += lat * clampf(rec, 0.35, 1.9) - Vector3(0, e * 0.16, 0); var trop := 0.0   # la rive n'est pas droite : mesure exacte, pointe par pointe
+		for p in po: var w := q + bs * p; if w.y < R.eau_y(-w.z) + 2.7: trop = maxf(trop, passage(-w.z, cote) - (absf(R.ecart(w.x, -w.z)) - R.demi_largeur(-w.z)))
+		T.append(Transform3D(bs, q + lat * minf(trop, 1.2))); C.append(x[6])
+	paquets(joyaux[0], T, C, "Gemmes", 220)
 
 ## Arcs-en-ciel au pied des chutes. b.arcs = [[s, rayon], ...]
 func arcs() -> void:
