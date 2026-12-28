@@ -5,15 +5,21 @@ uniform sampler2D bruit : repeat_enable, filter_linear_mipmap;
 uniform vec3 herbe_a : source_color; uniform vec3 herbe_b : source_color; uniform vec3 roche_a : source_color; uniform vec3 roche_b : source_color; uniform vec3 sable : source_color;
 uniform vec3 lueur : source_color = vec3(0.0); uniform float lueur_part = 0.0; uniform float strates = 0.0;
 uniform vec3 q_dir = vec3(0.0,1.0,0.0); uniform vec3 q_soleil = vec3(1.0); uniform vec3 q_amb = vec3(0.5); uniform vec3 q_voile = vec3(0.0);
-varying vec3 wp; varying vec4 l; varying vec3 halo;
+varying vec3 wp; varying vec4 l; varying vec3 halo; varying vec2 pl;
 void vertex(){
 	halo=CUSTOM0.rgb;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; vec3 n=normalize(mat3(MODEL_MATRIX)*NORMAL); float ao=mix(0.35,1.0,COLOR.a);
 	l=vec4((q_amb*ao+q_soleil*max(dot(n,q_dir),0.0)*mix(1.0,ao,0.75))*mix(0.55,1.0,COLOR.a),n.y);
+	// pl : x = abscisse du grand dessin le long de la paroi, y = part de la face tournee vers l'amont ou l'aval.
+	// x+z ne bougeait plus sur une paroi en biais et la pierre filait en trainees ; rochers et colonnes, poses un a un, le gardent
+	pl=vec2(wp.z+(INSTANCE_CUSTOM.r>0.5?1.0:0.35)*wp.x,n.z*n.z/(n.x*n.x+n.z*n.z+0.001));
 }
 void fragment(){
-	vec3 t2=texture(bruit,wp.xz*0.31).rgb; vec2 h=vec2(wp.x+wp.z,wp.y);
-	vec3 s1=texture(bruit,h*vec2(0.050,0.085)).rgb; vec3 s2=texture(bruit,h*vec2(0.21,0.34)).rgb;
+	vec3 t2=texture(bruit,wp.xz*0.31).rgb; vec2 h=vec2(pl.x,wp.y)*vec2(0.050,0.085);
+	// le grain fin suit le plan qui fait face ; une seconde lecture seulement la ou la paroi tourne
+	vec3 s1=texture(bruit,h).rgb, s2=texture(bruit,wp.zy*vec2(0.21,0.34)).rgb; float tr=smoothstep(0.38,0.70,pl.y);
+	if(tr>0.0) s2=mix(s2,texture(bruit,wp.xy*vec2(0.21,0.34)).rgb,tr);
+	s2=mix(s2,t2,smoothstep(0.60,0.85,l.a));
 	float strat=0.5+0.5*sin(wp.y*1.1+s1.b*9.0);
 	vec3 roche=mix(roche_a,roche_b,clamp(s1.r*0.75+strat*0.3+(s2.r-0.5)*0.9,0.0,1.0));
 	if(strates>0.0){
