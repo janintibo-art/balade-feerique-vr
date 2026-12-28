@@ -416,7 +416,7 @@ func arches() -> void:
 	var n := 0; var garde := 0.9 if b.has("activites") else 0.25   # le pied laisse passer la coque, et en canyon le marcheur
 	for s in b.arches:
 		var c := R.cx(s); var W := R.demi_largeur(s) + 4.0; var y := R.eau_y(s); var H := 13.0 if W < 12.5 else 16.0
-		var lat := R.tangente(s).cross(Vector3.UP).normalized(); var fw := lat.cross(Vector3.UP).normalized(); var g := Geo.new(); var nk := 44; var nq := 20
+		var lat := R.tangente(s).cross(Vector3.UP).normalized(); var fw := lat.cross(Vector3.UP).normalized(); var g := Geo.new(); var nk := 44; var nq := 20; var rg := reflet(s, -1.0); var rd := reflet(s, 1.0)
 		var peau := func(a: float, an: float) -> Vector3:
 			var d := (lat * cos(a) + Vector3.UP * sin(a)) * cos(an) + fw * sin(an) * 1.25
 			var pos := Vector3(c, y - 2.0, -s) + lat * cos(a) * W + Vector3.UP * sin(a) * (H + 2.0) + d * lerpf(4.6, 1.7, sin(a)); pos += d * br.get_noise_3dv(pos) * 1.8
@@ -425,8 +425,10 @@ func arches() -> void:
 		for k in nk + 1:
 			for q in nq:
 				var a := PI * k / nk; var an := TAU * q / nq; var pos: Vector3 = peau.call(a, an); var dy := sin(a) * cos(an)
-				if not lueurs.is_empty(): var hl := halo(pos); g.perso.append_array([hl.x, hl.y, hl.z, 0.0])
-				g.p(pos, Vector3.UP, Vector2.ZERO, Color(smoothstep(-0.2, 0.7, dy), 1.0 - smoothstep(0.1, 0.7, pos.y - y), 0.5, lerpf(0.5, 1.0, smoothstep(-0.8, 0.5, dy)) * lumiere(pos.x, -pos.z, pos.y)))
+				var lu := lerpf(0.5, 1.0, smoothstep(-0.8, 0.5, dy)) * lumiere(pos.x, -pos.z, pos.y)
+				if b.has("murs") or not lueurs.is_empty():   # l'interieur des pieds recoit aussi la lumiere de la paroi d'en face
+					var hl := halo(pos) + rg.lerp(rd, 0.5 + 0.5 * cos(a)) * (1.0 - lu) * (0.75 - 0.25 * cos(an)); g.perso.append_array([hl.x, hl.y, hl.z, 0.0])
+				g.p(pos, Vector3.UP, Vector2.ZERO, Color(smoothstep(-0.2, 0.7, dy), 1.0 - smoothstep(0.1, 0.7, pos.y - y), 0.5, lu))
 				if k > 0: var i := g.v.size() - 1; var j := i - q + (q + 1) % nq; g.quad(i - nq, j - nq, j, i)
 		g.normales()
 		if g.n[nk / 2 * nq].y < 0.0:
@@ -792,7 +794,7 @@ func reflet(s: float, cote: float) -> Vector3:
 	return b.murs.reflet * (0.3 + 0.7 * minf(f, 1.0)) * g if g > 0.0 else Vector3.ZERO
 
 ## Jardins suspendus : des rideaux de feuillage tombent du bord des falaises, avec des fougeres dans les fissures et des grappes de fleurs.
-## b.murs = {feuilles, fougeres, fleurs : gammes de couleurs ; mousse : teinte donnee a la roche ; lueurs : [feuilles, fleurs] ; dense, fleuri : quantites ; glace : stalactites au lieu des feuilles}
+## b.murs = {feuilles, fougeres, fleurs : gammes de couleurs ; mousse : teinte donnee a la roche ; reflet : lumiere chaude renvoyee par la paroi au soleil ; lueurs : [feuilles, fleurs] ; dense, fleuri : quantites ; glace : stalactites au lieu des feuilles}
 func murs() -> void:
 	if not b.has("murs"): return
 	var j: Dictionary = b.murs; rng = RandomNumberGenerator.new(); rng.seed = b.graine + 11
