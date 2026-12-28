@@ -170,7 +170,8 @@ func avancer(dt: float, lames: Array) -> void:
 	var vers := avant().dot(lat) * signf(e); var libre := clampf((bord(s + float(c.dl), signf(e)) + 0.20 - absf(e)) / float(c.dl), 0.06, 1.0)
 	if vers > libre and avant().dot(tg) > 0.0: rot = lerpf(rot, signf(e) * minf((vers - libre) * 9.0, 1.4), 1.0 - exp(-14.0 * dt))
 	for r in ([] if fantome > 0.0 else R.rochers):
-		var d := Vector2(pos.x - r.x, pos.z + r.y); var mini_ := float(r.z) * 1.05 + float(c.rayon)
+		var d := Vector2(pos.x - r.x, pos.z + r.y); var face := maxf(-d.normalized().dot(Vector2(avant().x, avant().z)), 0.0)
+		var mini_ := float(r.z) * 1.05 + lerpf(float(c.rayon), float(c.dl) * 1.15, face * face)   # de face, c'est le nez qui touche
 		if d.length() < mini_ and d.length() > 0.001:
 			var n2 := d.normalized(); var n3 := Vector3(n2.x, 0, n2.y); pos.x = r.x + n2.x * mini_; pos.z = -r.y + n2.y * mini_
 			var vn := -vit.dot(n3)
