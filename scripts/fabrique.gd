@@ -442,16 +442,20 @@ func cascades() -> void:
 		var feu: bool = k >= b.cascades
 		var s: float = sites.pop_at(rng.randi() % sites.size()); var cote := 1.0 if k % 2 == 0 else -1.0
 		for a in b.arches: if absf(s - a) < 9.5: s = a + (9.5 if s >= a else -9.5)   # a cote de l'arche, pas dans son pied
-		var l := rng.randf_range(3.4, 5.4); var pts := []; var t := 27.0; coulees.append([s, cote, l])
+		var l := rng.randf_range(3.4, 5.4); var pts := []; var t := 27.1 if feu else 27.0; coulees.append([s, cote, l])
 		var tg := R.tangente(s); var large := [-1.6, 1.6] if feu else [-0.45 * l, -0.22 * l, 0.22 * l, 0.45 * l]
-		while t >= -1.2:
+		while t >= (-0.4 if feu else -1.2):
 			var q := pt(s, cote, t)
 			for o in large: q.y = maxf(q.y, R.sol(q.x + tg.x * o, s - tg.z * o))   # aucune bosse ne perce la nappe
 			q.y = maxf(q.y, R.eau_y(s)) + 0.30
 			if pts.size() > 0: q.y = minf(q.y, pts[-1].y - 0.02)
 			pts.append(q); t -= 0.8
-		if not feu: pts = jaillir(pts, s, cote)
+		if feu: var q := pt(s, cote, -0.25); q.y = R.eau_y(s) - 0.4; pts.append(q)   # la lave plonge au bord : jamais dans les yeux de qui longe la rive
+		else: pts = jaillir(pts, s, cote)
 		if feu: for q in range(0, pts.size(), 3): eclairer(pts[q] + Vector3.UP * 1.5, Vector3(2.6, 0.75, 0.16), 9.0)
+		if feu:   # elle passe la berge en s'arrondissant, sans arete
+			var e := pts.size() - 2; var c: Vector3 = pts[e]; var c0 := c.lerp(pts[e - 1], 0.6); var c1 := c.lerp(pts[e + 1], 0.6); pts.remove_at(e)
+			for q in 4: pts.insert(e + q, c0.lerp(c, q / 3.0).lerp(c.lerp(c1, q / 3.0), q / 3.0))
 		bande(pts, tg * cote, l * (0.45 if feu else 0.75), l * (0.8 if feu else 1.0), ("Lave%d" if feu else "Cascade%d") % n, false, m_lave if feu else m_casc, cote if b.has("activites") and not feu else 0.0); n += 1
 		var bas: Vector3 = pts[-1] - tg.cross(Vector3.UP).normalized() * cote * (0.0 if feu else 0.8); bas.y = maxf(R.sol(bas.x, s), R.eau_y(s)) + 0.3; embrun(bas, 2.6)
 	for c in R.chutes:
