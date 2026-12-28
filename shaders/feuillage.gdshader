@@ -8,6 +8,7 @@ uniform float vent = 1.0;
 uniform float jour = 1.0;
 uniform float givre = 0.0;
 uniform float pousse = 0.0;   // distance ou une touffe commence a grandir (0 : toujours en taille)
+uniform float borne = 99.0;   // clarte a ne pas depasser : seule la version Quest s'en sert
 varying vec3 teinte; varying float dist_cam;
 void vertex(){
 	teinte=INSTANCE_CUSTOM.rgb;

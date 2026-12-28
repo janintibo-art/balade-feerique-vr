@@ -29,7 +29,7 @@ func construire(cle: String) -> Node3D:
 	var br := load("res://assets/bruit.png")
 	var ps: Dictionary = b.sol.duplicate(); ps["bruit"] = br; m_sol = mat("sol", ps)
 	var pf := {"atlas": load("res://assets/feuillage.png"), "lueur": b.get("feuille_lueur", 0.0), "jour": 0.40 if b.get("nuit", false) else 1.0, "givre": b.get("givre", 0.0)}; m_feuil = mat("feuillage", pf)
-	pf["pousse"] = 52.0; m_herbe = mat("feuillage", pf)   # un lot d'herbe de 20 m surgissait d'un bloc : charge de plus loin, il pousse touffe par touffe
+	pf["pousse"] = 52.0; pf["borne"] = 0.42 if b.get("nuit", false) and not b.has("givre") else 99.0; m_herbe = mat("feuillage", pf)   # un lot d'herbe de 20 m surgissait d'un bloc : charge de plus loin, il pousse touffe par touffe
 	m_lum = mat("lumineux", {"force": b.get("eclat", 0.75)}); m_casc = mat("cascade", {"bruit": br, "lueur": 0.12 if b.get("nuit", false) else 0.05, "teinte": b.eau.clair.lerp(Color.WHITE, 0.6)})
 	var pe: Dictionary = b.eau.duplicate(); pe["bruit"] = br; pe["nrm"] = load("res://assets/eau.png"); pe["vitesse"] = clampf(b.courant, 0.8, 2.6); pe["jour"] = 0.5 if b.get("nuit", false) else 1.0; pe["houle"] = R.houle; m_eau = mat("eau", pe); m_lave = mat("lave", {"bruit": br})
 	voiles.seed = b.graine + 12; voiles.frequency = 0.05
