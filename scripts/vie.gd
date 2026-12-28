@@ -4,7 +4,8 @@ signal lotus_ouvert(n: int, total: int, ou: Vector3)
 var monde: Monde
 var R: Riviere
 var cle := ""
-var lotus: Array = []     # {n, mat, s, x, ouvert, o}
+var lotus: Array = []     # {n, mat, s, x, d, p, ouvert, o} ; d = de combien il s'est ecarte, p = de combien il a plonge
+var bateau: Embarcation   # nul au menu et en canyoning
 var ouverts := 0
 var guide: Node3D
 var guide_pos := Vector3.ZERO
@@ -100,7 +101,7 @@ func _lotus() -> void:
 			var fl := Formes.noeud(mesh, m, "Fleur", false); fl.scale = Vector3.ONE * 1.25; fl.visibility_range_end = 110.0; n.add_child(fl)
 			for q in 3:
 				var fe := Formes.noeud(mf, matf, "Feuille", false); fe.position = Vector3(cos(q * 2.1 + i) * 0.42, 0.015, sin(q * 2.1 + i) * 0.42); fe.rotation.y = q * 1.7 + i; fe.scale = Vector3.ONE * (0.26 + 0.07 * ((q + i) % 3)); fe.visibility_range_end = 70.0; n.add_child(fe)
-			n.position = Vector3(x, R.eau_y(s), -s); lotus.append({"n": n, "mat": m, "s": s, "x": x, "ouvert": false, "o": 0.0}); i += 1
+			n.position = Vector3(x, R.eau_y(s), -s); lotus.append({"n": n, "mat": m, "s": s, "x": x, "d": Vector2.ZERO, "p": 0.0, "ouvert": false, "o": 0.0}); i += 1
 		s += pas
 
 func _gerbe(p: Vector3) -> void:
@@ -124,6 +125,22 @@ func _guide() -> void:
 	if not Monde.mobile:
 		var l := OmniLight3D.new(); l.light_color = c; l.light_energy = 1.6; l.omni_range = 9.0; l.shadow_enabled = false; guide.add_child(l)
 
+## L'etrave (ou le nageur) pousse doucement les lotus de cote ; ils reviennent ensuite a leur place.
+const COQUES := {"kayak": Vector2(0.34, 2.25), "canoe": Vector2(0.48, 2.52), "rafting": Vector2(1.08, 2.03)}   # demi-largeur, demi-longueur
+func _ecarter(l: Dictionary, tete: Vector3, dt: float) -> void:
+	var d: Vector2 = l.d; var ici := Vector2(l.x + d.x, d.y - l.s); var but := d * exp(-0.25 * dt); var fond := 0.0; var elan := 6.0
+	var o := Vector2(bateau.pos.x, bateau.pos.z) if bateau else Vector2(tete.x, tete.z); var q := ici - o
+	if bateau:
+		var av := Vector2(bateau.avant().x, bateau.avant().z); var dr := Vector2(bateau.droite().x, bateau.droite().z); var c: Vector2 = COQUES[cle]
+		var cote := q.dot(dr); var z := absf(q.dot(av)); var nez := 1.5 if cle == "rafting" else 0.8   # le raft est large jusqu'au bout
+		var bord := 0.78 * smoothstep(c.y + 2.4, c.y + 0.5, z) + c.x * smoothstep(c.y + 0.7, nez, z)
+		if absf(cote) < bord: but = d + dr * ((bord if cote >= 0.0 else -bord) - cote)
+		# trop vite pour s'ecarter : il passe sous la coque et remonte derriere
+		elan = maxf(elan, bateau.vit.length())
+		if z < c.y + 0.6 and absf(cote) < c.x * smoothstep(c.y + 0.7, nez, z) + 0.35: fond = 0.7
+	elif q.length() < 1.2 and tete.y - R.eau_y(l.s) < 2.2: but = d + (q.normalized() if q.length() > 0.01 else Vector2.RIGHT) * (1.2 - q.length())
+	l.d = d.move_toward(but, elan * dt); l.p = move_toward(l.p, fond, (elan if fond > 0.0 else 1.5) * dt)
+
 func actualiser(dt: float, joueur_pos: Vector3, avance: float) -> void:
 	guide_t += dt; var s := -joueur_pos.z + avance
 	var but := Vector3(R.cx(s) + sin(guide_t * 0.55) * 1.7, R.eau_y(s) + 1.75 + 0.45 * sin(guide_t * 0.9), -s + cos(guide_t * 0.4) * 1.4)
@@ -136,7 +153,8 @@ func actualiser(dt: float, joueur_pos: Vector3, avance: float) -> void:
 	for l in lotus:
 		var ds := absf(float(l.s) + joueur_pos.z)
 		if ds > 90.0: continue
-		var n: Node3D = l.n; n.position.y = R.surface(l.x, -l.s, monde.temps) + 0.02; n.rotation = Vector3(sin(monde.temps * 0.9 + l.s) * 0.05, l.s, cos(monde.temps * 0.8 + l.s) * 0.05)
+		if ds < 12.0: _ecarter(l, joueur_pos, dt)
+		var n: Node3D = l.n; n.position = Vector3(l.x + l.d.x, R.surface(l.x + l.d.x, -l.s + l.d.y, monde.temps) + 0.02 - l.p, -l.s + l.d.y); n.rotation = Vector3(sin(monde.temps * 0.9 + l.s) * 0.05, l.s, cos(monde.temps * 0.8 + l.s) * 0.05)
 		if not l.ouvert and Vector2(joueur_pos.x - l.x, joueur_pos.z + l.s).length() < 6.5:
 			l.ouvert = true; ouverts += 1; _gerbe(n.position); lotus_ouvert.emit(ouverts, lotus.size(), n.global_position)
 		if l.ouvert and l.o < 1.0:

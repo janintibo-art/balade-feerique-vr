@@ -208,7 +208,7 @@ func _lancer(cle: String) -> void:
 		canyon.actualiser(0.001)
 	else:
 		bateau = Embarcation.new(); add_child(bateau); bateau.preparer(m, R, 6.0); bateau.temps = monde.temps; bateau.assistance = 1.0 if reglages.aide else 0.0
-		pagayeur = Pagayeur.new(); add_child(pagayeur); pagayeur.preparer(bateau, joueur)
+		pagayeur = Pagayeur.new(); add_child(pagayeur); pagayeur.preparer(bateau, joueur); vie.bateau = bateau
 		bateau.choc.connect(_choc); bateau.coup_de_pagaie.connect(_coup); joueur.placer(bateau.yeux())
 	if monde.b.get("extreme", false):
 		course = Course.new(); add_child(course); course.preparer(R, m, vie_couleur()); course.compte.connect(_compte); course.porte.connect(_porte)

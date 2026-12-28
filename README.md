@@ -50,7 +50,7 @@ Après le compte à rebours, passez dans les portes de lumière, à droite, à g
 
 ## Commandes
 
-| Balade | Avec les manettes VR | Au clavier |
+| Activité | Avec les manettes VR | Au clavier |
 | --- | --- | --- |
 | Kayak | Tenez la pagaie à deux mains et plongez les pales de chaque côté | Z Q S D ou les flèches |
 | Canoë | Une main en haut, une main en bas : plongez la pale et tirez l'eau | Z Q S D ou les flèches |
@@ -66,7 +66,7 @@ Après le compte à rebours, passez dans les portes de lumière, à droite, à g
 
 ## Où en est le jeu
 
-Les quatre balades et les quatre parcours extrêmes se jouent du début à la fin. Le jeu a été essayé sur PC, avec un casque et des manettes simulés. **Il n'a pas encore été essayé dans un vrai casque** : la fluidité sur Quest 2 et Quest 3 et le geste de la pagaie restent à régler avec vos retours.
+Les quatre balades et les quatre parcours extrêmes se jouent du début à la fin. À chaque version, il est essayé avec un casque et des manettes virtuels, en rendu PC et en rendu Quest. **Il n'a pas encore été essayé dans un vrai casque** : la fluidité sur Quest 2 et Quest 3 et le geste de la pagaie restent à régler avec vos retours.
 
 ![Le rafting avec les réglages Quest](docs/captures/quest.jpg)
 
@@ -90,4 +90,4 @@ Pour garder la même signature d'une version Quest à l'autre, ajoutez au dépô
 
 ## Crédits
 
-Un jeu de janintibo-art, fait avec [Godot Engine](https://godotengine.org/license), sous licence MIT ([texte de la licence](docs/licence_godot.txt)).
+Un jeu de janintibo-art. Il est fait avec [Godot Engine](https://godotengine.org/license), un moteur libre distribué sous licence MIT ([texte de cette licence](docs/licence_godot.txt)).

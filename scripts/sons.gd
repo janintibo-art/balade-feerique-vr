@@ -22,7 +22,7 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new(); p.bus = &"Monde"; p.volume_db = -80.0; add_child(p); boucles[n] = p; flux(n, true)
 	# tout est lu des le lancement : aller chercher un son sur le disque au premier coup de pagaie figeait l'image
 	flux("cascade", true)
-	for n in ["plouf", "choc", "clic", "note", "envol", "fin", "pagaie1", "pagaie2", "pagaie3"]: flux(n)
+	for n in ["plouf", "choc", "clic", "valider", "note", "envol", "fin", "pagaie1", "pagaie2", "pagaie3"]: flux(n)
 
 func flux(nom: String, en_boucle := false) -> AudioStreamWAV:
 	if cache.has(nom): return cache[nom]
