@@ -35,7 +35,7 @@ static func tous() -> Dictionary:
 		"arbres": [["sapin", 0.6, Color(0.40, 0.60, 0.70)], ["sapin", 0.4, Color(0.30, 0.48, 0.66)]],
 		"arbres_loin": Color(0.42, 0.56, 0.72), "densite": 0.80, "givre": 0.85, "feuille_lueur": 0.05,
 		"fleurs": [Color(0.6, 0.95, 1.0), Color(0.85, 0.8, 1.0)], "herbe": Color(0.55, 0.74, 0.86),
-		"murs": {"glace": true, "feuilles": [Color(0.34, 0.74, 1.0), Color(0.46, 0.84, 1.0), Color(0.62, 0.90, 1.0)], "fougeres": [Color.WHITE, Color.WHITE], "fleurs": [Color.WHITE, Color.WHITE], "mousse": Vector3(0.10, 0.45, 0.70), "lueurs": [0.0, 0.0], "dense": 0.9, "fleuri": 0.0},
+		"murs": {"glace": true, "feuilles": [Color(0.36, 0.74, 1.0), Color(0.46, 0.82, 1.0), Color(0.56, 0.88, 1.0)], "fougeres": [Color.WHITE, Color.WHITE], "fleurs": [Color.WHITE, Color.WHITE], "mousse": Vector3(0.10, 0.45, 0.70), "lueurs": [0.0, 0.0], "dense": 0.9, "fleuri": 0.0},
 		"sol": {"herbe_a": Color(0.50, 0.64, 0.84), "herbe_b": Color(0.84, 0.92, 1.0), "roche_a": Color(0.05, 0.26, 0.44), "roche_b": Color(0.46, 0.76, 0.90), "sable": Color(0.62, 0.78, 0.92), "lueur": Color(0.03, 0.42, 0.62), "lueur_part": 0.85},
 		"eau": {"clair": Color(0.10, 0.52, 0.62), "profond": Color(0.02, 0.14, 0.28), "ciel_h": Color(0.26, 0.40, 0.62), "ciel_z": Color(0.06, 0.12, 0.30), "lueur": Color(0.01, 0.12, 0.17)},
 		"ciel": {"zenith": Color(0.015, 0.035, 0.14), "milieu": Color(0.05, 0.13, 0.32), "horizon": Color(0.22, 0.36, 0.56), "soleil_c": Color(0.4, 0.6, 0.9), "nuage_c": Color(0.32, 0.42, 0.60), "nuage_o": Color(0.10, 0.15, 0.30), "nuages": 0.25, "etoiles": 1.0, "aurore": 0.85, "lune": 0.0},

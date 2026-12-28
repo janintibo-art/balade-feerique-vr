@@ -827,4 +827,4 @@ func pousse(lots: Dictionary, mesh: Mesh, k: int, s: float, cote: float, y: floa
 	var c := int(s / 40.0) * 10 + 100 + k; if not lots.has(c): lots[c] = [[], []]
 	var u := clampf(ton + rng.randf_range(-0.14, 0.14), 0.0, 0.999) * (gamme.size() - 1); var col: Color = (gamme[int(u)] as Color).lerp(gamme[int(u) + 1], u - int(u)); col = teinte(col, 0.10)
 	var l := sqrt(lerpf(0.42, 1.0, lumiere(o.x, -o.z, o.y))) if k < 2 else 1.0
-	lots[c][0].append(Transform3D((bs * Basis(Vector3(0, 0, 1), rng.randf_range(-0.22, 0.22))).scaled_local(Vector3(e, e, e)), o)); lots[c][1].append(Color(col.r * l, col.g * l, col.b * l)); return true
+	lots[c][0].append(Transform3D((bs * Basis(Vector3(0, 0, 1), rng.randf_range(-0.22, 0.22))).scaled_local(Vector3(e, e, e)), o)); lots[c][1].append(Color(col.r * l, col.g * l, col.b * l, 0.0 if b.murs.get("glace", false) else 1.0)); return true   # 0 : la glace ne flotte pas

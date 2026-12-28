@@ -116,9 +116,9 @@ static func stalactites(rng: RandomNumberGenerator) -> ArrayMesh:
 	var g := Geo.new()
 	for k in 15:
 		var x := lerpf(-1.05, 1.05, k / 14.0) + rng.randf_range(-0.09, 0.09); var l := rng.randf_range(0.5, 1.1) * (rng.randf_range(1.6, 2.5) if k % 4 == 2 else 1.0); var r := 0.045 + 0.030 * l
-		var y := 0.75 - 0.75 * x * x + rng.randf_range(-0.22, 0.22); var z := rng.randf_range(0.03, 0.18); var bout := g.p(Vector3(x + rng.randf_range(-0.04, 0.04), y - l, z + 0.04), Vector3(0, -0.4, 0.9), Vector2.ZERO, Color(1, 1, 1, 0.8)); var prec := 0
+		var y := 0.60 - 0.60 * x * x + rng.randf_range(-0.16, 0.16); var z := rng.randf_range(0.03, 0.18); var bout := g.p(Vector3(x + rng.randf_range(-0.04, 0.04), y - l, z + 0.08), Vector3(0, -0.4, 0.9), Vector2.ZERO, Color(1, 1, 1, 1.0)); var prec := 0
 		for q in 5:
-			var a := TAU * (q + 0.5) / 4.0; var d := Vector3(cos(a), 0, sin(a)); var c := 0.44 + 0.16 * (q % 2); var i := g.p(Vector3(x, y, z - 0.08) + d * r, (d + Vector3(0, 0.1, 0)).normalized(), Vector2.ZERO, Color(c, c, c, 0.15))
+			var a := TAU * (q + 0.5) / 4.0; var d := Vector3(cos(a), 0, sin(a)); var c := 0.72 + 0.20 * (q % 2); var i := g.p(Vector3(x, y, z - 0.13) + d * r, (d + Vector3(0, 0.1, 0)).normalized(), Vector2.ZERO, Color(c * 0.30, c * 0.62, c, 1.0))
 			if q > 0: g.tri(prec, bout, i)
 			prec = i
 	return g.maillage()

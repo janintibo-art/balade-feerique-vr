@@ -13,7 +13,7 @@ static func balades() -> Dictionary:
 		"arbres": [["feuillu", 0.62, Color(1.0, 0.60, 0.74)], ["feuillu", 0.2, Color(1.0, 0.80, 0.86)], ["feuillu", 0.18, Color(0.55, 0.74, 0.32)]],
 		"arbres_loin": Color(0.36, 0.56, 0.30), "densite": 1.0,
 		"fleurs": [Color(1.0, 0.75, 0.85), Color(0.75, 0.6, 1.0), Color(1, 0.95, 0.75)], "herbe": Color(0.50, 0.68, 0.26),
-		"murs": {"feuilles": [Color(0.70, 0.50, 0.92), Color(0.86, 0.60, 0.94), Color(0.98, 0.68, 0.84), Color(0.56, 0.68, 0.34)], "fougeres": [Color(0.42, 0.62, 0.28), Color(0.60, 0.70, 0.32)], "fleurs": [Color(0.86, 0.74, 1.0), Color(1.0, 0.80, 0.92)], "mousse": Vector3(0.16, 0.30, 0.10), "lueurs": [0.20, 0.45], "dense": 1.0, "fleuri": 0.45},
+		"murs": {"feuilles": [Color(0.70, 0.50, 0.92), Color(0.86, 0.60, 0.94), Color(0.98, 0.68, 0.84), Color(0.56, 0.68, 0.34)], "fougeres": [Color(0.42, 0.62, 0.28), Color(0.60, 0.70, 0.32)], "fleurs": [Color(0.86, 0.74, 1.0), Color(1.0, 0.80, 0.92)], "mousse": Vector3(0.36, 0.20, 0.42), "lueurs": [0.20, 0.45], "dense": 1.0, "fleuri": 0.45},
 		"sol": {"herbe_a": Color(0.23, 0.42, 0.15), "herbe_b": Color(0.52, 0.62, 0.22), "roche_a": Color(0.36, 0.31, 0.36), "roche_b": Color(0.72, 0.62, 0.60), "sable": Color(0.82, 0.70, 0.56)},
 		"eau": {"clair": Color(0.32, 0.78, 0.72), "profond": Color(0.04, 0.30, 0.38), "ciel_h": Color(1.0, 0.76, 0.68), "ciel_z": Color(0.45, 0.60, 0.88)},
 		"ciel": {"zenith": Color(0.24, 0.42, 0.80), "milieu": Color(0.72, 0.68, 0.90), "horizon": Color(1.0, 0.76, 0.66), "soleil_c": Color(1.0, 0.78, 0.55), "nuage_c": Color(1.0, 0.86, 0.82), "nuage_o": Color(0.72, 0.58, 0.76), "nuages": 1.0},
