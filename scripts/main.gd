@@ -226,7 +226,7 @@ func _lancer(cle: String) -> void:
 		course = Course.new(); add_child(course); course.preparer(R, m, vie_couleur()); course.compte.connect(_compte); course.porte.connect(_porte)
 		if bateau: course.fixer(bateau.coque, CADRANS[m]); bateau.tenu = true; bateau.envol.connect(func() -> void: sons.jouer("envol", null, 0.55, randf_range(0.9, 1.1))); bateau.retombee.connect(_gerbe); _creer_embruns()
 	await _preparer_effets(); joueur.recentrer(true)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not joueur.vr and auto == Vector2.ZERO else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not joueur.vr and not absent and auto == Vector2.ZERO else Input.MOUSE_MODE_VISIBLE
 	joueur.fondu_cible = 0.0; etat = Etat.JEU; joueur.veille = Joueur.Veille.JEU
 	var gestes := {
 		"kayak": "Tenez la pagaie à deux mains et plongez les pales de chaque côté\n(ou poussez le stick gauche pour vous laisser porter)", "canoe": "Une main en haut, une main en bas : plongez la pale et tirez l'eau\n(ou poussez le stick gauche pour vous laisser porter)",
