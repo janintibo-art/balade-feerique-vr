@@ -4,7 +4,7 @@ var R: Riviere; var b: Dictionary; var racine: Node3D; var monde := ""
 var rng := RandomNumberGenerator.new()
 var soleil: Vector3
 var gx0 := 0.0; var gw := 0; var gh := 0; var gpas := 4.0; var grille := PackedFloat32Array()
-var m_sol: ShaderMaterial; var m_feuil: ShaderMaterial; var m_lum: ShaderMaterial; var m_casc: ShaderMaterial; var m_eau: ShaderMaterial; var m_lave: ShaderMaterial
+var m_sol: ShaderMaterial; var m_feuil: ShaderMaterial; var m_herbe: ShaderMaterial; var m_lum: ShaderMaterial; var m_casc: ShaderMaterial; var m_eau: ShaderMaterial; var m_lave: ShaderMaterial
 var arbres_places := {}  # ombres douces au sol
 var lueurs := {}         # tranche de riviere -> halos poses sur la roche [position, couleur, rayon]
 var coulees := []        # cascades et laves deja posees [s, cote, largeur]
@@ -28,7 +28,8 @@ func construire(cle: String) -> Node3D:
 	var bs := Basis.from_euler(Vector3(deg_to_rad(b.soleil.x), deg_to_rad(b.soleil.y), 0)); soleil = bs.z.normalized()
 	var br := load("res://assets/bruit.png")
 	var ps: Dictionary = b.sol.duplicate(); ps["bruit"] = br; m_sol = mat("sol", ps)
-	m_feuil = mat("feuillage", {"atlas": load("res://assets/feuillage.png"), "lueur": b.get("feuille_lueur", 0.0), "jour": 0.40 if b.get("nuit", false) else 1.0, "givre": b.get("givre", 0.0)})
+	var pf := {"atlas": load("res://assets/feuillage.png"), "lueur": b.get("feuille_lueur", 0.0), "jour": 0.40 if b.get("nuit", false) else 1.0, "givre": b.get("givre", 0.0)}; m_feuil = mat("feuillage", pf)
+	pf["pousse"] = 52.0; pf["borne"] = 0.42 if b.get("nuit", false) and not b.has("givre") else 99.0; m_herbe = mat("feuillage", pf)   # un lot d'herbe de 20 m surgissait d'un bloc : charge de plus loin, il pousse touffe par touffe
 	m_lum = mat("lumineux", {"force": b.get("eclat", 0.75)}); m_casc = mat("cascade", {"bruit": br, "lueur": 0.12 if b.get("nuit", false) else 0.05, "teinte": b.eau.clair.lerp(Color.WHITE, 0.6)})
 	var pe: Dictionary = b.eau.duplicate(); pe["bruit"] = br; pe["nrm"] = load("res://assets/eau.png"); pe["vitesse"] = clampf(b.courant, 0.8, 2.6); pe["jour"] = 0.5 if b.get("nuit", false) else 1.0; pe["houle"] = R.houle; m_eau = mat("eau", pe); m_lave = mat("lave", {"bruit": br})
 	voiles.seed = b.graine + 12; voiles.frequency = 0.05
@@ -54,13 +55,17 @@ func hg(x: float, s: float) -> float:
 	var i := int(fx); var j := int(fy); fx -= i; fy -= j
 	return lerpf(lerpf(grille[j * gw + i], grille[j * gw + i + 1], fx), lerpf(grille[(j + 1) * gw + i], grille[(j + 1) * gw + i + 1], fx), fy)
 
-func lumiere(x: float, s: float, y: float, voutes := false) -> float:
+## Part du soleil que les falaises laissent passer en un point.
+func au_soleil(x: float, s: float, y: float) -> float:
 	var d := 5.0; var l := 1.0
-	while d < 170.0:
+	while d < 170.0 and l > 0.0:
 		var e := hg(x + soleil.x * d, s - soleil.z * d) - (y + 0.8 + soleil.y * d)
 		if e > 0.0: l = minf(l, clampf(1.0 - e / (0.10 * d + 0.6), 0, 1))
-		if l <= 0.0: break
 		d *= 1.22
+	return l
+
+func lumiere(x: float, s: float, y: float, voutes := false) -> float:
+	var l := au_soleil(x, s, y)
 	if voutes and l > 0.0: l = minf(l, 1.0 - voute(Vector3(x, y, -s)) * (0.5 if b.get("nuit", false) else 1.0))   # ombre plus legere sous la lune
 	var ao := clampf(1.0 - (maxf(hg(x + 7, s), y) + maxf(hg(x - 7, s), y) + maxf(hg(x, s + 7), y) + maxf(hg(x, s - 7), y) - 4.0 * y) / 70.0, 0.35, 1.0)
 	return (0.42 + 0.58 * l) * ao * (1.0 - 0.72 * R.tunnel(s) * (1.0 - smoothstep(6.0, 14.0, y - R.eau_y(s))))
@@ -90,8 +95,18 @@ func lignes() -> Array:
 		s += pas
 	return out
 
+## Distances a la rive des colonnes du terrain dessine.
+const EXTS := [0.35, 0.9, 1.7, 2.7, 4.0, 5.5, 7.5, 10.0, 13.0, 16.5, 20.5, 25.0, 31.0, 39.0, 49.0, 62.0, 80.0, 105.0, 140.0, 185.0, 235.0]
+
+## Hauteur du terrain tel qu'il est dessine, tout droit d'une colonne a l'autre : le sol exact passe parfois vingt metres plus haut, et un arbre pose dessus pendrait dans le ciel.
+func dessine(s: float, cote: float, t: float) -> float:
+	if t < EXTS[0]: return pt(s, cote, t).y
+	var k := 1
+	while k < EXTS.size() - 1 and EXTS[k] < t: k += 1
+	return lerpf(pt(s, cote, EXTS[k - 1]).y, pt(s, cote, EXTS[k]).y, (t - EXTS[k - 1]) / (EXTS[k] - EXTS[k - 1]))
+
 func terrain() -> void:
-	var exts := [0.35, 0.9, 1.7, 2.7, 4.0, 5.5, 7.5, 10, 13, 16.5, 20.5, 25, 31, 39, 49, 62, 80, 105, 140, 185, 235]
+	var exts := EXTS
 	var cols := []
 	for k in range(exts.size() - 1, -1, -1): cols.append([-1.0, -exts[k]])
 	for q in [-1.0, -0.75, -0.4, 0.0, 0.4, 0.75, 1.0]: cols.append([q, 0.0])
@@ -306,6 +321,7 @@ func foret() -> void:
 				if not R.tunnels.is_empty() and t < 15.0 and R.tunnel(s) > 0.02: continue
 				var q := pt(s, cote, t)
 				if not pente_ok(q, 0.85): continue
+				q.y = dessine(s, cote, t)
 				var cle := Vector2i(int(floor(q.x / 4.0)), int(floor(s / 4.0)))
 				if arbres_places.has(cle): continue
 				arbres_places[cle] = 1.0
@@ -320,6 +336,7 @@ func foret() -> void:
 				var s := s0 + rng.randf() * 50.0; var t := 46.0 + rng.randf() * 130.0
 				var q := pt(s, cote, t)
 				if not pente_ok(q, 1.1): continue
+				q.y = dessine(s, cote, t) - 0.4   # de loin, un pied enterre ne se voit pas ; un pied en l'air, si
 				var e := rng.randi() % esp.size()
 				var cc := teinte((esp[e][2] as Color).lerp(b.arbres_loin, 0.65))
 				T2[e].append(Transform3D(base_rot(rng.randf_range(1.0, 1.7)), q)); C2[e].append(cc)
@@ -341,12 +358,12 @@ func rochers() -> void:
 			if t < 0.0: e *= 0.7
 			var q := pt(s, cote, t)
 			if not pente_ok(q, 1.3): continue
-			q.y -= e * 0.25
+			q.y = minf(q.y, dessine(s, cote, t)) - e * 0.25
 			var m := k % 3
-			T[m].append(Transform3D(base_rot(e, 0.4), q)); C[m].append(Color.WHITE)
+			var vu := lerpf(0.35, 1.0, au_soleil(q.x, -q.z, q.y)); T[m].append(Transform3D(base_rot(e, 0.4), q)); C[m].append(Color(1.0, vu, vu, 1.0))   # Quest : soleil recu
 		for r in R.rochers:
 			if r.y >= s0 and r.y < s0 + 50.0:
-				T[0].append(Transform3D(Basis(Vector3.UP, r.y).scaled(Vector3(r.z, r.z * 1.35, r.z) * 1.1), Vector3(r.x, R.eau_y(r.y) - 0.35, -r.y))); C[0].append(Color.WHITE)
+				T[0].append(Transform3D(Basis(Vector3.UP, r.y).scaled(Vector3(r.z, r.z * 1.35, r.z) * 1.1), Vector3(r.x, R.eau_y(r.y) - 0.35, -r.y))); var vu := lerpf(0.35, 1.0, au_soleil(r.x, r.y, R.eau_y(r.y) + 0.5)); C[0].append(Color(1.0, vu, vu, 1.0))
 		for m in 3: multi(ms[m], T[m], C[m], "Rochers%d_%d" % [ch, m], m_sol, 0, 130)
 		s0 += 50.0; ch += 1
 
@@ -359,15 +376,15 @@ func tapis() -> void:
 				var s := s0 + rng.randf() * 20.0; var t := 0.7 + pow(rng.randf(), 1.4) * 15.0
 				var q := pt(s, cote, t)
 				if not pente_ok(q, 0.95): continue
-				q.y -= 0.04
+				q.y = dessine(s, cote, t) - 0.04
 				T.append(Transform3D(base_rot(rng.randf_range(0.6, 1.5) * (0.75 if t < 1.6 else 1.0), 0.15), q)); C.append(teinte(b.herbe, 0.18))
 			for a in 5:
 				var cs := s0 + rng.randf() * 20.0; var ct := rng.randf_range(1.5, 12.0); var col: Color = b.fleurs[rng.randi() % b.fleurs.size()]
 				for k in 14:
-					var q := pt(cs + rng.randfn() * 1.1, cote, maxf(1.0, ct + rng.randfn() * 1.1))
+					var fs := cs + rng.randfn() * 1.1; var ft := maxf(1.0, ct + rng.randfn() * 1.1); var q := pt(fs, cote, ft); q.y = dessine(fs, cote, ft)
 					if pente_ok(q, 0.9): Tf.append(Transform3D(base_rot(rng.randf_range(0.8, 1.5)), q)); Cf.append(teinte(col, 0.05))
-			multi(h, T, C, "Herbe%d_%d" % [ch, int(cote)], m_feuil, 0, 48, false)
-			multi(f, Tf, Cf, "Fleurs%d_%d" % [ch, int(cote)], m_feuil, 0, 48, false)
+			multi(h, T, C, "Herbe%d_%d" % [ch, int(cote)], m_herbe, 0, 64, false)
+			multi(f, Tf, Cf, "Fleurs%d_%d" % [ch, int(cote)], m_herbe, 0, 64, false)
 		s0 += 20.0; ch += 1
 
 func bande(pts: Array, lat: Vector3, w0: float, w1: float, nom: String, fondu := false, matiere: Material = null, greve := 0.0) -> void:
@@ -429,6 +446,11 @@ func jaillir(pts: Array, s: float, cote: float) -> Array:
 		t1 -= 0.2
 	return out
 
+## Dans le lit d'une cascade ou d'une coulee de la rive : rien n'y pousse, l'eau sortirait du feuillage.
+func dans_coulee(p: Vector3) -> bool:
+	var e := R.ecart(p.x, -p.z)
+	return absf(e) - R.demi_largeur(-p.z) < 27.0 and coulees.any(func(q): return q[1] == signf(e) and absf(-p.z - q[0]) < q[2] * 0.5 + 0.4)
+
 func cascades() -> void:
 	var sites := []
 	for g in R.gorges:
@@ -458,6 +480,11 @@ func cascades() -> void:
 			for q in 4: pts.insert(e + q, c0.lerp(c, q / 3.0).lerp(c.lerp(c1, q / 3.0), q / 3.0))
 		bande(pts, tg * cote, l * (0.45 if feu else 0.75), l * (0.8 if feu else 1.0), ("Lave%d" if feu else "Cascade%d") % n, false, m_lave if feu else m_casc, cote if b.has("activites") and not feu else 0.0); n += 1
 		var bas: Vector3 = pts[-1] - tg.cross(Vector3.UP).normalized() * cote * (0.0 if feu else 0.8); bas.y = maxf(R.sol(bas.x, s), R.eau_y(s)) + 0.3; embrun(bas, 2.6)
+	for lot in racine.get_children():   # les arbres sont plantes avant les cascades : ceux qui sont dans leur lit s'effacent
+		if not (lot is MultiMeshInstance3D and String(lot.name).begins_with("Arbres")): continue
+		for k in lot.multimesh.instance_count:
+			var o: Vector3 = lot.multimesh.get_instance_transform(k).origin
+			if dans_coulee(lot.position + o): lot.multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), o))
 	for c in R.chutes:
 		if c[2] < 6.0:
 			var s: float = c[0] + c[2]; embrun(Vector3(R.cx(s), R.eau_y(s) + 0.4, -s - 1.0), 2.4)
@@ -523,7 +550,9 @@ func iles() -> void:
 		var bord := mi.position + Vector3(-cote * ray * 0.95, ray * 0.05, ray * 0.15); var pts := []
 		for q in 14: pts.append(bord + Vector3(-cote * 3.2 * pow(q / 13.0, 0.5), -pow(q / 13.0, 1.3) * 42.0, 0))
 		bande(pts, Vector3(0.25 * cote, 0, 1).normalized(), 2.6, 5.5, "CascadeIle%d" % k, true)
-	multi(arbre, T, C, "ArbresIles", m_feuil, 0, 0, false)
+	var T2 := []; var C2 := []   # un arbre de chaque ile a tour de role : le Quest n'en montre qu'une partie, et les dernieres iles restaient nues
+	for a in 9: for k in b.iles: T2.append(T[k * 9 + a]); C2.append(C[k * 9 + a])
+	multi(arbre, T2, C2, "ArbresIles", m_feuil, 0, 0, false)
 
 func merveilles() -> void:
 	# cristaux
@@ -539,6 +568,7 @@ func merveilles() -> void:
 			# hors des chutes et du passage ; le pied suit le sol au bord d'une marche
 			if ds != 0.0: p = pied(ds - p.z, cote, absf(R.ecart(p.x, -p.z)) - R.demi_largeur(-p.z))
 			var sp := -p.z; p += lat * maxf(avance(po, bs, -lat, R.eau_y(sp) + 2.7 - p.y) + passage(sp, cote) - (absf(R.ecart(p.x, sp)) - R.demi_largeur(sp)), 0.0)
+			if R.chutes.any(func(c): return c[2] < 6.0 and sp > c[0] - 1.5 and sp < c[0] + c[2] + 1.0): continue   # il pendrait dans la nappe de la chute
 			p.y = minf(p.y, R.sol(p.x, sp)) - 0.15; T.append(Transform3D(bs, p)); C.append(col)
 	paquets(cm, T, C, "Cristaux", 140)
 	T = []; C = []
@@ -550,7 +580,8 @@ func merveilles() -> void:
 		for a in 1 + rng.randi() % 4:
 			var q := pt(s + rng.randfn() * 0.9 * (1 if a else 0), cote, maxf(0.8, t + rng.randfn() * 0.9 * (1 if a else 0)))
 			if not pente_ok(q, 0.9): continue
-			T.append(Transform3D(base_rot(gros * (1.0 if a == 0 else rng.randf_range(0.25, 0.55)), 0.15), q)); C.append(col)
+			var tr := Transform3D(base_rot(gros * (1.0 if a == 0 else rng.randf_range(0.25, 0.55)), 0.15), q)
+			if not dans_coulee(q): T.append(tr); C.append(col)
 	paquets(ch, T, C, "Champignons", 130)
 	T = []; C = []
 	var lm := Plantes.lanterne()
@@ -641,7 +672,7 @@ func orgues() -> void:
 					var ht := (0.9 + r * (1.5 + 2.4 * masque) + 1.3 * br.get_noise_2d(s * 9.0 + 70.0, r * 40.0 + cote * 90.0) * (1.0 + r * 0.45) + rng.randf() * 0.35) * smoothstep(-0.04, 0.16, masque)
 					var haut := maxf(q.y, eau_) + ht; var bas := minf(q.y, eau_) - 1.0
 					if ht < 0.12: continue
-					T.append(Transform3D(Basis(Vector3.UP, 0.13).scaled(Vector3(0.70, haut - bas, 0.70)), Vector3(q.x, bas, q.z))); C.append(Color.WHITE)
+					T.append(Transform3D(Basis(Vector3.UP, 0.13).scaled(Vector3(0.70, haut - bas, 0.70)), Vector3(q.x, bas, q.z))); C.append(Color(1.0, au_soleil(q.x, s, lerpf(eau_, haut, 0.25)), au_soleil(q.x, s, haut), 1.0))   # Quest : soleil recu en bas et en haut
 		# melange : le Quest n'en garde qu'une partie sans laisser de trou
 		multi(mesh, T, C, "Orgues%d" % idx, m_sol, 0, 170); idx += 1; s0 += 50.0
 

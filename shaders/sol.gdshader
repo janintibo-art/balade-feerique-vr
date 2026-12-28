@@ -45,7 +45,7 @@ void fragment(){
 	col=mix(col,sb,COLOR.g*(1.0-veg*0.4)*smoothstep(0.35,0.7,wn.y));
 	// lit de la riviere et rive mouillee : plus sombre, plus frais
 	float lit=smoothstep(0.86,1.0,COLOR.g);
-	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),lit); lit*=smoothstep(0.60,0.85,wn.y);
+	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),lit*smoothstep(0.35,0.7,wn.y)); lit*=smoothstep(0.60,0.85,wn.y);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	lit*=0.5; // ce rendu durcit les contrastes
 #endif
@@ -65,10 +65,12 @@ void fragment(){
 	// par blocs de 2x2 points, le dessinaient en marches qui fourmillaient a chaque mouvement de tete
 	float doux=max(veg,COLOR.g*smoothstep(0.35,0.7,wn.y));
 	float ht=mix(s1.r*0.20-0.03*smoothstep(0.25,0.0,s1.g),t2.r*0.05+t3.r*0.012,doux);
-	bool haut=ky>0.5, cz=kx>0.5; vec2 ec=haut?vec2(0.31):vec2(0.23,0.34); vec3 wx=dFdx(wp)*2.0, wy=dFdy(wp)*2.0;
-	vec2 u=(haut?wp.xz:cz?wp.zy:wp.xy)*ec, ux=(haut?wx.xz:cz?wx.zy:wx.xy)*ec, uy=(haut?wy.xz:cz?wy.zy:wy.xy)*ec;
-	float h0=textureGrad(bruit,u,ux,uy).r, fo=0.10*(1.0-doux);
-	float hx=(textureGrad(bruit,u+ux,ux,uy).r-h0)*fo, hy=(textureGrad(bruit,u+uy,ux,uy).r-h0)*fo;
+	// chaque plan au poids qu'il a dans la couleur : un choix tranche laissait une couture droite la ou la paroi tourne
+	vec3 wx=dFdx(wp)*2.0, wy=dFdy(wp)*2.0, pl=vec3(ky,(1.0-ky)*(1.0-kx),(1.0-ky)*kx)*0.10*(1.0-doux); float hx=0.0, hy=0.0;
+	for(int i=0;i<3;i++) if(pl[i]>0.001){
+		vec2 ec=i==0?vec2(0.31):vec2(0.23,0.34), u=(i==0?wp.xz:i==1?wp.xy:wp.zy)*ec, ux=(i==0?wx.xz:i==1?wx.xy:wx.zy)*ec, uy=(i==0?wy.xz:i==1?wy.xy:wy.zy)*ec;
+		float h0=textureGrad(bruit,u,ux,uy).r; hx+=(textureGrad(bruit,u+ux,ux,uy).r-h0)*pl[i]; hy+=(textureGrad(bruit,u+uy,ux,uy).r-h0)*pl[i];
+	}
 	vec3 dpx=dFdx(VERTEX), dpy=dFdy(VERTEX); vec3 r1=cross(dpy,NORMAL), r2=cross(NORMAL,dpx); float det=dot(dpx,r1);
 	vec3 gr=sign(det)*((dFdx(ht)+hx)*r1+(dFdy(ht)+hy)*r2);
 	NORMAL=normalize(abs(det)*NORMAL-gr*smoothstep(70.0,12.0,length(VERTEX)));

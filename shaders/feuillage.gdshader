@@ -7,6 +7,8 @@ uniform float lueur = 0.0;
 uniform float vent = 1.0;
 uniform float jour = 1.0;
 uniform float givre = 0.0;
+uniform float pousse = 0.0;   // distance ou une touffe commence a grandir (0 : toujours en taille)
+uniform float borne = 99.0;   // clarte a ne pas depasser : seule la version Quest s'en sert
 varying vec3 teinte; varying float dist_cam;
 void vertex(){
 	teinte=INSTANCE_CUSTOM.rgb;
@@ -17,6 +19,7 @@ void vertex(){
 	vec3 mv=vec3(sin(t*1.1+ph+w.y*0.25),0.4*sin(t*2.3+w.x*1.3),cos(t*0.9+ph*1.4+w.y*0.2))*0.09
 	       +vec3(sin(t*3.1+w.x*2.1+w.z),sin(t*2.7+w.z*2.3),0.0)*0.025;
 	w+=mv*COLOR.a*vent;
+	if(pousse>0.0) w=mix(w,o,smoothstep(pousse*0.7,pousse,distance(o,CAMERA_POSITION_WORLD)));
 	VERTEX=(inverse(MODEL_MATRIX)*vec4(w,1.0)).xyz;
 }
 void fragment(){
