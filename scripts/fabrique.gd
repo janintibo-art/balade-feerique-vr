@@ -90,8 +90,18 @@ func lignes() -> Array:
 		s += pas
 	return out
 
+## Distances a la rive des colonnes du terrain dessine.
+const EXTS := [0.35, 0.9, 1.7, 2.7, 4.0, 5.5, 7.5, 10.0, 13.0, 16.5, 20.5, 25.0, 31.0, 39.0, 49.0, 62.0, 80.0, 105.0, 140.0, 185.0, 235.0]
+
+## Hauteur du terrain tel qu'il est dessine, tout droit d'une colonne a l'autre : le sol exact passe parfois vingt metres plus haut, et un arbre pose dessus pendrait dans le ciel.
+func dessine(s: float, cote: float, t: float) -> float:
+	if t < EXTS[0]: return pt(s, cote, t).y
+	var k := 1
+	while k < EXTS.size() - 1 and EXTS[k] < t: k += 1
+	return lerpf(pt(s, cote, EXTS[k - 1]).y, pt(s, cote, EXTS[k]).y, (t - EXTS[k - 1]) / (EXTS[k] - EXTS[k - 1]))
+
 func terrain() -> void:
-	var exts := [0.35, 0.9, 1.7, 2.7, 4.0, 5.5, 7.5, 10, 13, 16.5, 20.5, 25, 31, 39, 49, 62, 80, 105, 140, 185, 235]
+	var exts := EXTS
 	var cols := []
 	for k in range(exts.size() - 1, -1, -1): cols.append([-1.0, -exts[k]])
 	for q in [-1.0, -0.75, -0.4, 0.0, 0.4, 0.75, 1.0]: cols.append([q, 0.0])
@@ -306,6 +316,7 @@ func foret() -> void:
 				if not R.tunnels.is_empty() and t < 15.0 and R.tunnel(s) > 0.02: continue
 				var q := pt(s, cote, t)
 				if not pente_ok(q, 0.85): continue
+				q.y = dessine(s, cote, t)
 				var cle := Vector2i(int(floor(q.x / 4.0)), int(floor(s / 4.0)))
 				if arbres_places.has(cle): continue
 				arbres_places[cle] = 1.0
@@ -320,6 +331,7 @@ func foret() -> void:
 				var s := s0 + rng.randf() * 50.0; var t := 46.0 + rng.randf() * 130.0
 				var q := pt(s, cote, t)
 				if not pente_ok(q, 1.1): continue
+				q.y = dessine(s, cote, t) - 0.4   # de loin, un pied enterre ne se voit pas ; un pied en l'air, si
 				var e := rng.randi() % esp.size()
 				var cc := teinte((esp[e][2] as Color).lerp(b.arbres_loin, 0.65))
 				T2[e].append(Transform3D(base_rot(rng.randf_range(1.0, 1.7)), q)); C2[e].append(cc)
@@ -341,7 +353,7 @@ func rochers() -> void:
 			if t < 0.0: e *= 0.7
 			var q := pt(s, cote, t)
 			if not pente_ok(q, 1.3): continue
-			q.y -= e * 0.25
+			q.y = minf(q.y, dessine(s, cote, t)) - e * 0.25
 			var m := k % 3
 			T[m].append(Transform3D(base_rot(e, 0.4), q)); C[m].append(Color.WHITE)
 		for r in R.rochers:
@@ -359,12 +371,12 @@ func tapis() -> void:
 				var s := s0 + rng.randf() * 20.0; var t := 0.7 + pow(rng.randf(), 1.4) * 15.0
 				var q := pt(s, cote, t)
 				if not pente_ok(q, 0.95): continue
-				q.y -= 0.04
+				q.y = dessine(s, cote, t) - 0.04
 				T.append(Transform3D(base_rot(rng.randf_range(0.6, 1.5) * (0.75 if t < 1.6 else 1.0), 0.15), q)); C.append(teinte(b.herbe, 0.18))
 			for a in 5:
 				var cs := s0 + rng.randf() * 20.0; var ct := rng.randf_range(1.5, 12.0); var col: Color = b.fleurs[rng.randi() % b.fleurs.size()]
 				for k in 14:
-					var q := pt(cs + rng.randfn() * 1.1, cote, maxf(1.0, ct + rng.randfn() * 1.1))
+					var fs := cs + rng.randfn() * 1.1; var ft := maxf(1.0, ct + rng.randfn() * 1.1); var q := pt(fs, cote, ft); q.y = dessine(fs, cote, ft)
 					if pente_ok(q, 0.9): Tf.append(Transform3D(base_rot(rng.randf_range(0.8, 1.5)), q)); Cf.append(teinte(col, 0.05))
 			multi(h, T, C, "Herbe%d_%d" % [ch, int(cote)], m_feuil, 0, 48, false)
 			multi(f, Tf, Cf, "Fleurs%d_%d" % [ch, int(cote)], m_feuil, 0, 48, false)
