@@ -94,6 +94,7 @@ func _charger(cle: String) -> void:
 		var ch := "res://mondes/%s.scn" % cle
 		ResourceLoader.load_threaded_request(ch)
 		while ResourceLoader.load_threaded_get_status(ch) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
+		var _tenu := ResourceLoader.load_threaded_get(ch)   # sans cet appel, Godot garde chaque monde visite en memoire, avec ses derniers reglages
 		monde = Monde.new(); add_child(monde); monde.charger(cle); Eclats.teinter(monde.b)
 		var pts := []
 		for m in get_tree().get_nodes_in_group("embrun"): if monde.is_ancestor_of(m): pts.append(m.global_position)
