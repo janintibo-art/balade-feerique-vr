@@ -32,6 +32,7 @@ var levier := 1.0   # les vrais gestes, plus courts que ceux du clavier, font to
 var fantome := 0.0
 var bloque := 0.0
 var s_bloque := 0.0
+var t_choc := -1.0           # dernier choc signale contre un rocher
 var extreme := false         # grandes vagues et chutes : le bateau peut quitter l'eau
 var en_air := false
 var t_air := 0.0
@@ -149,8 +150,9 @@ func avancer(dt: float, lames: Array) -> void:
 	for r in R.rochers:
 		var dd := Vector3(pos.x - r.x, 0, pos.z + r.y); var dist := dd.length(); var pr := float(r.z) * 1.05 + float(c.rayon)
 		if fantome <= 0.0 and dist < pr + portee and dist > 0.01 and dd.dot(tg) < pr * 0.6:
-			# toujours du cote ou il y a la place de passer
-			acc -= lat * signf(R.ecart(r.x, r.y)) * poussee * (1.0 - clampf((dist - pr) / portee, 0.0, 1.0))
+			# toujours du cote ou il y a la place de passer ; mais tout contre le rocher, du cote de la rive, il n'est plus pousse contre lui
+			var er := R.ecart(r.x, r.y); var part := lerpf(clampf(1.0 - (e - er) * signf(er) / 1.2, 0.0, 1.0), 1.0, clampf((dist - pr - 1.0) * 0.5, 0.0, 1.0))
+			acc -= lat * signf(er) * part * poussee * (1.0 - clampf((dist - pr) / portee, 0.0, 1.0))
 	# jamais coince : apres 4 s sans avancer d'un metre, les rochers s'effacent un instant
 	fantome = maxf(fantome - dt, 0.0)
 	if arrive or tenu or s < 4.0 or absf(s - s_bloque) > 1.0: s_bloque = s; bloque = 0.0
@@ -169,15 +171,16 @@ func avancer(dt: float, lames: Array) -> void:
 	# le nez non plus n'entre pas dans la rive : il tourne, sans a-coup, pour glisser le long ; vers le large, le bateau tourne librement
 	var vers := avant().dot(lat) * signf(e); var libre := clampf((bord(s + float(c.dl), signf(e)) + 0.20 - absf(e)) / float(c.dl), 0.06, 1.0)
 	if vers > libre and avant().dot(tg) > 0.0: rot = lerpf(rot, signf(e) * minf((vers - libre) * 9.0, 1.4), 1.0 - exp(-14.0 * dt))
+	var nez := avant(); var au_nez := float(c.dl) * 1.15 - float(c.dw)
 	for r in ([] if fantome > 0.0 else R.rochers):
-		var d := Vector2(pos.x - r.x, pos.z + r.y); var face := maxf(-d.normalized().dot(Vector2(avant().x, avant().z)), 0.0)
-		var mini_ := float(r.z) * 1.05 + lerpf(float(c.rayon), float(c.dl) * 1.15, face * face)   # de face, c'est le nez qui touche
-		if d.length() < mini_ and d.length() > 0.001:
-			var n2 := d.normalized(); var n3 := Vector3(n2.x, 0, n2.y); pos.x = r.x + n2.x * mini_; pos.z = -r.y + n2.y * mini_
-			var vn := -vit.dot(n3)
-			if vn > 0.0:
-				vit += n3 * vn * 1.35; rot += signf(n3.dot(dr)) * -0.25
-				if vn > 0.4: choc.emit(clampf(vn / 2.5, 0.2, 1.0))
+		for bout: float in [0.0, au_nez]:   # le bateau touche un rocher par son milieu ou par son nez : deux ronds
+			var d := Vector2(pos.x + nez.x * bout - r.x, pos.z + nez.z * bout + r.y); var mini_ := float(r.z) * 1.05 + float(c.rayon if bout == 0.0 else c.dw)
+			if d.length() < mini_ and d.length() > 0.001:
+				var n2 := d.normalized(); var n3 := Vector3(n2.x, 0, n2.y); pos += n3 * (mini_ - d.length())
+				var vn := -vit.dot(n3)
+				if vn > 0.0:   # il tourne selon la force du choc ; appuye contre le rocher, plus de secousses ni de rafale de bruits
+					vit += n3 * vn * 1.35; rot += signf(n3.dot(dr)) * -0.25 * minf(vn, 1.0)
+					if vn > 0.4 and temps - t_choc > 0.4: t_choc = temps; choc.emit(clampf(vn / 2.5, 0.2, 1.0))
 	# --- depart et arrivee
 	if s < 2.0: pos.z = -2.0; vit.z = minf(vit.z, 0.0)
 	if s > R.longueur - 12.0: arrive = true
