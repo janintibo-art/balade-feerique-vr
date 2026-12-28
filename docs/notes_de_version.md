@@ -10,7 +10,7 @@
 - L'eau vive est redessinée : crêtes blanches, dentelle d'écume, grandes chutes et brume à leur pied. Sur PC, les arbres, les falaises et l'aurore s'y reflètent.
 - Les bateaux, les pagaies et les gants sont redessinés : branches de cerisier sur le kayak, lames de cèdre pour le canoë, lotus peint sur le raft.
 - Les bateaux tournent mieux, les pales du kayak entrent droites dans l'eau et le raft ne reste plus coincé contre un rocher.
-- En canyoning, on avance avec une brasse naturelle. Le parcours Extrême est plus rapide.
+- En canyoning, on avance avec une brasse naturelle. Le parcours Extrême est plus rapide. En rappel, le stick gauche suffit pour descendre le long de la corde.
 - En Extrême, vous avez environ 7 secondes pour lire les consignes au premier départ. Le chrono, fixé au bateau, reste lisible dans les vagues.
 - Le tunnel de confort se voit nettement quand ça va vite. Il se coupe dans le menu.
 - La vue se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ. À tout moment, gardez le stick droit enfoncé une demi-seconde.

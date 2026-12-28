@@ -72,7 +72,7 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 - **Sans casque :** la souris fait regarder autour de soi, et tourner en canyoning. R remet la vue droite, Échap ouvre le menu.
 - **Menu :** bouton menu de la manette gauche (bouton B gauche sur l'Index). Pointez avec la manette et appuyez sur la gâchette.
 - **Tyrolienne :** avancez jusqu'au bord et saisissez la poignée.
-- **Se reposer :** en bateau, poussez le stick gauche et les coups de pagaie se font tout seuls.
+- **Se reposer :** en bateau, poussez le stick gauche et les coups de pagaie se font tout seuls. En rappel, le stick gauche fait aussi descendre le long de la corde.
 - **Aide au pilotage :** en bateau, la rivière redresse doucement la proue et vous éloigne des rives. Cette aide se coupe dans le menu.
 - **Vue :** elle se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ. À tout moment, gardez le stick droit enfoncé une demi-seconde, ou passez par le menu.
 - **Pause :** le jeu s'arrête de lui-même quand on retire le casque ou, sans casque, quand on passe à une autre fenêtre.
