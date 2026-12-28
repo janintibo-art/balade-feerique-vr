@@ -1,18 +1,18 @@
 extends SceneTree
-# (cas 0 a 3 : canyon d'emeraude ; 4 a 7 : gouffre aux cristaux, en Extreme)
+# (cas 0 a 3 : canyon d'emeraude ; 4 a 7 : gouffre aux cristaux, en Extreme ; 8 et 9 : l'un puis l'autre, a la gachette droite seule)
 # Traverse tout le canyon sans image : au clavier, puis avec de fausses manettes VR (brasse, corde main apres main ; a 90 i/s, corde au stick puis a la gachette).
 class Faux extends Joueur:
-	var o := Vector2.ZERO; var gr := [0.0, 0.0]; var ga := 0.0; var mains := [Vector3(-0.2, -0.4, -0.3), Vector3(0.2, -0.4, -0.3)]
+	var o := Vector2.ZERO; var gr := [0.0, 0.0]; var ga := 0.0; var gd := 0.0; var mains := [Vector3(-0.2, -0.4, -0.3), Vector3(0.2, -0.4, -0.3)]
 	func stick(k: int) -> Vector2: return o if k == 0 else Vector2.ZERO
 	func grip(k: int) -> float: return gr[k]
-	func gachette(k: int) -> float: return ga if k == 0 else 0.0
+	func gachette(k: int) -> float: return ga if k == 0 else gd
 	func main_monde(k: int) -> Transform3D: return base * Transform3D(Basis(), mains[k])
 	func vibrer(_k: int, _a: float, _d: float) -> void: pass
 
 func _init() -> void: call_deferred("_go")
 func _go() -> void:
 	for n in OS.get_cmdline_user_args():
-		var cas: Array = [["clavier", false, 60.0], ["clavier 25 i/s", false, 25.0], ["manettes 72 i/s", true, 72.0], ["manettes 90 i/s", true, 90.0]][int(n) % 4]; var monde := "canyoning" if int(n) < 4 else "canyoning_x"
+		var cas: Array = [["clavier", false, 60.0], ["clavier 25 i/s", false, 25.0], ["manettes 72 i/s", true, 72.0], ["manettes 90 i/s", true, 90.0], ["gachette droite seule", true, 72.0]][int(n) % 4 if int(n) < 8 else 4]; var monde := "canyoning" if int(n) < 4 or int(n) == 8 else "canyoning_x"
 		var R := Riviere.new(Biomes.tous()[monde]); var j := Faux.new(); root.add_child(j); j.vr = cas[1]
 		var c := Canyon.new(); root.add_child(c); c.preparer(R, j, 6.0); var t := 0.0; var dt: float = 1.0 / float(cas[2]); var av := -1; var journal := []; var fige := 0.0; var fige_max := 0.0; var sous := 0.0; var bas := 1e9
 		while not c.arrive and t < 600.0:
@@ -30,6 +30,7 @@ func _go() -> void:
 				if c.etat == Canyon.E.RAPPEL: j.o = Vector2.ZERO   # stick lache : seules les mains font descendre
 				j.gr = [1.0, 0.0] if h == 0 else [0.0, 1.0]; j.mains[h] = Vector3(-0.08 + 0.16 * h, lerpf(-0.55, 0.05, q), -0.35); j.mains[1 - h] = Vector3(0.08 - 0.16 * h, lerpf(0.05, -0.55, q), -0.35)
 				if c.etat == Canyon.E.RAPPEL and int(n) % 4 == 3: j.gr = [0.0, 0.0]; j.o = Vector2(0, c.idx % 2); j.ga = 1.0 - c.idx % 2   # sans les mains : une corde au stick, l'autre a la gachette
+			if int(n) >= 8: j.o = Vector2.ZERO; j.gr = [0.0, 0.0]; j.ga = 0.0; j.gd = 1.0; j.mains = [Vector3(-0.2, -0.4, -0.3), Vector3(0.2, -0.4, -0.3)]
 			var o0 := c.oeil; c.temps = t; c.actualiser(dt)
 			if c.etat != av: journal.append("%s s=%.0f t=%.0f" % [["marche", "saut", "plongee", "accroche", "rappel", "glisse", "tyrolienne"][c.etat], -c.oeil.z, t]); av = c.etat
 			fige = fige + dt if c.oeil.distance_to(o0) < 0.0015 else 0.0; fige_max = maxf(fige_max, fige)

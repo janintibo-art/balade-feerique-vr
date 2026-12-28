@@ -20,7 +20,7 @@ func _ready() -> void:
 	if mode.ends_with("_x"): await cliquer(0, "mode_extreme"); await images(4); verif("cartes du mode Extreme", m.panneau.boutons[0].id == "kayak_x")
 	await cliquer(1, mode); if a.size() > 1: await photo(mode, 0)
 	await attendre(func() -> bool: return m.etat == 1, "balade lancee a la manette : " + mode); verif("bon parcours", m.parcours == mode and m.mode == genre)
-	await images(10)
+	await images(10); if a.size() > 1: await images(60); await photo(mode, 4)
 	if m.course: # compte a rebours : on ne bouge pas, puis le chrono part
 		var p0: Vector3 = m.bateau.pos if m.bateau else m.canyon.oeil; var t1: float = m.duree
 		while not m.course.parti: await get_tree().process_frame
@@ -92,6 +92,18 @@ func bateau(a: Array, mode: String) -> void:
 		entree(0, "primary", Vector2.ZERO); print("      stick %s : %.2f m/s, cap %+.0f degres" % [e[0], propre / n, rad_to_deg(tourne)])
 		if e[1] == 0.0: verif("le stick fait avancer", propre / n > 0.35); if a.size() > 1: await photo(mode, 5)
 		if e[1] != 0.0: verif("le stick tourne du bon cote (%.0f degres)" % rad_to_deg(virage), virage > 0.12)
+	# conduite facile : gachette droite pour avancer, gauche pour freiner, stick droit pour tourner
+	var b: Embarcation = m.bateau; b.assistance = 1.0; var al := {}
+	for e in [["la gachette droite fait avancer", 1, 5.0], ["la gachette gauche freine", 0, 5.0]]:
+		entree(e[1], "trigger", 1.0); var t0: float = m.duree
+		while m.duree - t0 < e[2]: await get_tree().process_frame
+		al[e[1]] = [(b.vit - monde_courant(b)).dot(b.avant()), b.vit.length()]; print("      %s : %.2f m/s de plus que le courant, %.2f m/s sur la rive" % [e[0], al[e[1]][0], al[e[1]][1]])
+		if a.size() > 1: await photo(mode, 6 + int(e[1] == 0))
+		entree(e[1], "trigger", 0.0)
+	verif("les gachettes font avancer et freiner", al[1][0] > 1.0 and al[0][1] < al[1][1] * 0.75)
+	entree(1, "trigger", 1.0); entree(1, "primary", Vector2(0.9, 0.0)); var d0 := ecart_cap(b); var t1: float = m.duree; var vi := 0.0; b.assistance = 0.0
+	while m.duree - t1 < 4.0: await get_tree().process_frame; vi = maxf(vi, d0 - ecart_cap(b))
+	entree(1, "trigger", 0.0); entree(1, "primary", Vector2.ZERO); b.assistance = 1.0; verif("le stick droit tourne aussi (%.0f degres)" % rad_to_deg(vi), vi > 0.12)
 ## Cap par rapport a la riviere : la berge redresse le bateau, seul le virage du debut compte.
 func ecart_cap(b: Embarcation) -> float: return wrapf(b.cap - atan2(-b.R.dcx(-b.pos.z), 1.0), -PI, PI)
 func monde_courant(b: Embarcation) -> Vector3: return m.monde.R.courant(b.pos.x, -b.pos.z)

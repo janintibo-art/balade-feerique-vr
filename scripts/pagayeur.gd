@@ -15,6 +15,10 @@ var coups := 0
 var th_avant := 0.0
 var repos := false
 var porte := false      # stick gauche franchement pousse : le joueur se laisse porter
+var facile := false     # conduite facile : gachettes pour avancer et freiner, un stick au choix pour tourner, gestes plus efficaces
+var ordre := Vector2.ZERO   # x : tourner, y : avancer ou reculer
+var a_avance := false   # le joueur a trouve comment avancer
+const AISE := 1.8
 const LEVIER := {"kayak": 1.9, "canoe": 2.4, "rafting": 1.1}   # virage des vrais gestes
 static func gestes_levier(b: Embarcation) -> float: return 1.8 if b.extreme and b.genre == "canoe" else float(LEVIER[b.genre])
 const TOLET := Vector3(0.98, 0.645, -0.42)
@@ -40,14 +44,28 @@ func eclabousser(k: int, ou: Vector3) -> void:
 ## Rend les pales dans le repere du bateau (cap seul).
 func actualiser(dt: float) -> Array:
 	# en VR, pousser le stick gauche laisse les gestes se faire tout seuls (balade sans effort)
-	porte = joueur.vr and joueur.stick(0).length() > (0.35 if porte else 0.55); repos = porte or (joueur.vr and ampli > 0.02)
-	bateau.gouverne = joueur.stick(0).x if porte or not joueur.vr else 0.0
+	_ordonner(dt)
+	porte = joueur.vr and ordre.length() > (0.35 if porte else 0.55); repos = porte or (joueur.vr and ampli > 0.02)
+	bateau.gouverne = ordre.x * (1.5 if facile and not bateau.extreme else 1.0) if porte or not joueur.vr else 0.0
 	bateau.levier = gestes_levier(bateau) if joueur.vr and not repos else 1.0
+	bateau.aise = AISE if facile and joueur.vr and not repos else 1.0
+	bateau.souple = 0.35 if facile and (repos or not joueur.vr) else 1.0
+	if bateau.aise > 1.0: bateau.levier /= 1.4   # des coups plus forts, sans tourner deux fois plus
+	a_avance = a_avance or ordre.y > 0.0 or bateau.effort > 0.6
 	var h: Array = _mains_vr() if joueur.vr and not repos else _mains_pc(dt)
 	match genre:
 		"kayak": return _kayak(h)
 		"canoe": return _canoe(h)
 	return _raft(h)
+
+func _ordonner(dt: float) -> void:
+	ordre = joueur.stick(0)
+	if not facile: bateau.gaz = 0.0; bateau.frein = 0.0; return
+	if joueur.vr: ordre = (ordre + joueur.stick(1)).limit_length(1.0)
+	var f := maxf(joueur.frein(), clampf((-ordre.y - 0.4) / 0.5, 0.0, 1.0)); var g := maxf(joueur.gaz(), clampf((ordre.y - 0.3) / 0.6, 0.0, 1.0) * 0.55) if f < 0.05 else 0.0
+	bateau.gaz = move_toward(bateau.gaz, g, dt * 2.5); bateau.frein = move_toward(bateau.frein, f, dt * 2.5)   # jamais d'a-coup
+	if f >= 0.05: ordre.y = -1.0
+	elif g > 0.0: ordre.y = 1.0
 
 func _mains_vr() -> Array:
 	var inv := bateau.global_transform.affine_inverse()
@@ -103,12 +121,12 @@ func _raft(h: Array) -> Array:
 
 # ------------------------------------------------------------------ gestes simules au clavier
 func _mains_pc(dt: float) -> Array:
-	var v := joueur.stick(0) if porte or not joueur.vr else Vector2.ZERO
+	var v := ordre if porte or not joueur.vr else Vector2.ZERO
 	var actif := v.length() > 0.1
 	ampli = move_toward(ampli, 1.0 if actif else 0.0, dt * 2.6)
 	cote_pc = move_toward(cote_pc, v.x, dt * 3.5)
 	var sens := -1.0 if v.y < -0.3 else 1.0
-	if actif or fposmod(phase, 0.5) > 0.03: phase = fposmod(phase + dt * 0.62 * sens, 1.0)
+	if actif or fposmod(phase, 0.5) > 0.03: phase = fposmod(phase + dt * (0.62 + 0.25 * bateau.gaz) * sens, 1.0)
 	var o: Vector3 = (bateau.c.siege as Vector3) + Vector3(0, bateau.c.oeil, 0)
 	var th := TAU * phase; var i := Basis.IDENTITY
 	match genre:

@@ -62,17 +62,27 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 
 ## Commandes
 
+**En kayak, en canoë et en raft, le plus simple** (« Conduite : facile », choisie d'office) :
+
+| | Avec les manettes VR | Au clavier |
+| --- | --- | --- |
+| Avancer et accélérer | Gâchette droite : plus on appuie, plus on va vite | Z ou flèche haut, Maj pour aller plus vite |
+| Freiner | Gâchette gauche | S, flèche bas ou Espace |
+| Tourner | L'un des deux sticks | Q et D ou les flèches |
+
+Les coups de pagaie se font alors tout seuls. Vous pouvez aussi pagayer vous-même : de petits gestes lents suffisent. Pour retrouver l'effort d'une vraie pagaie, choisissez « Conduite : réaliste » dans le menu ou pendant la pause.
+
 | Activité | Avec les manettes VR | Au clavier |
 | --- | --- | --- |
 | Kayak | Tenez la pagaie à deux mains et plongez les pales de chaque côté | Z Q S D ou les flèches |
 | Canoë | Une main en haut, une main en bas : plongez la pale et tirez l'eau | Z Q S D ou les flèches |
 | Rafting | Une rame dans chaque main : levez les poignées, poussez, recommencez | Z Q S D ou les flèches |
-| Canyoning | Stick gauche pour avancer, stick droit pour tourner. Nagez la brasse avec les bras, serrez la corde pour les rappels | Z Q S D ou les flèches |
+| Canyoning | Stick gauche ou gâchette droite pour avancer, stick droit pour tourner. Nagez la brasse avec les bras, serrez la corde pour les rappels | Z Q S D ou les flèches |
 
 - **Sans casque :** la souris fait regarder autour de soi, et tourner en canyoning. R remet la vue droite, Échap ouvre le menu.
 - **Menu :** bouton menu de la manette gauche (bouton B gauche sur l'Index). Pointez avec la manette et appuyez sur la gâchette.
 - **Tyrolienne :** avancez jusqu'au bord et saisissez la poignée.
-- **Se reposer :** en bateau, poussez le stick gauche et les coups de pagaie se font tout seuls. En rappel, le stick gauche fait aussi descendre le long de la corde.
+- **Se reposer :** en conduite réaliste, poussez le stick gauche et les coups de pagaie se font aussi tout seuls. En rappel, le stick gauche ou une gâchette fait descendre le long de la corde.
 - **Aide au pilotage :** en bateau, la rivière redresse doucement la proue et vous éloigne des rives. Cette aide se coupe dans le menu. L'eau éloigne alors encore des rives, moins fort, et le mode Extrême redresse toujours un bateau parti en travers.
 - **Vue :** elle se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ. À tout moment, gardez le stick droit enfoncé une demi-seconde, ou passez par le menu.
 - **Pause :** le jeu s'arrête de lui-même quand on retire le casque ou, sans casque, quand on passe à une autre fenêtre.
@@ -83,7 +93,7 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 
 Les quatre balades et les quatre parcours extrêmes se jouent du début à la fin. Avant chaque version, des essais automatiques ouvrent le menu, le kayak et le canyoning dans un casque virtuel, avec les réglages du PC et ceux du Quest. Le `.exe` est lancé sous Windows, sans casque, et ouvre ses huit parcours. L'`.apk` est contrôlé, mais pas lancé.
 
-**Ni le `.exe` ni l'`.apk` n'ont encore été essayés dans un vrai casque.** La fluidité sur Quest 2 et Quest 3 et le geste de la pagaie restent à régler avec [vos retours](https://github.com/janintibo-art/balade-feerique-vr/issues). Indiquez le numéro de version, écrit dans le menu du jeu.
+Le jeu a été essayé une première fois dans un vrai casque : il y fonctionne très bien, mais ramer était trop dur. La conduite facile vient de là. Elle n'a encore été essayée qu'avec un casque simulé, et se règle avec [vos retours](https://github.com/janintibo-art/balade-feerique-vr/issues). Indiquez le numéro de version, écrit dans le menu du jeu.
 
 ![Le rafting avec les réglages Quest](docs/captures/quest.jpg)
 

@@ -21,7 +21,7 @@ var duree := 0.0
 var porte: Node3D
 var embruns: GPUParticles3D
 var a_bord := Transform3D.IDENTITY   # place du panneau d'arrivee par rapport au siege
-var reglages := {"tunnel": true, "aide": true, "extreme": false}
+var reglages := {"tunnel": true, "aide": true, "facile": true, "extreme": false}
 var records := {}            # parcours -> meilleur temps, penalites comprises
 var auto := Vector2.ZERO       # pilotage automatique (captures et essais)
 var absent := false            # casque retire, ou fenetre quittee, pendant un chargement : la partie commencera en pause
@@ -195,9 +195,9 @@ func _panneau_menu() -> void:
 	var fo := Panneau.plaque(Vector2(2.35, 0.50), null, Color(0.10, 0.08, 0.24, 0.62)); fo.position = Vector3(0, 1.165, -2.62); (fo.material_override as ShaderMaterial).render_priority = 18; panneau.add_child(fo)
 	var ti := Panneau.texte("Balade féerique", 0.25, Color(1.0, 0.93, 0.80), 0.0, 14); ti.position = Vector3(0, 1.23, -2.6); panneau.add_child(ti)
 	var st := Panneau.texte(("Vitesse, grandes chutes et chrono" if ex else "Choisissez votre balade") + ("" if joueur.vr else "  ·  clic : choisir  ·  clic droit : regarder"), 0.066, Color(1.0, 0.90, 0.82)); st.position = Vector3(0, 1.015, -2.6); panneau.add_child(st)
-	var bas := [["tunnel", _txt("tunnel")], ["aide", _txt("aide")], ["recentrer", "Recentrer"], ["quitter", "Quitter"]]
-	for k in 4:
-		var a := deg_to_rad((k - 1.5) * 17.0); panneau.bouton(bas[k][0], bas[k][1], Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, -0.35), Vector3(sin(a) * 2.05, -0.80, -cos(a) * 2.05)), Vector2(0.58, 0.15))
+	var bas := [["tunnel", _txt("tunnel")], ["facile", _txt("facile")], ["aide", _txt("aide")], ["recentrer", "Recentrer"], ["quitter", "Quitter"]]
+	for k in bas.size():
+		var a := deg_to_rad((k - 2.0) * 17.0); panneau.bouton(bas[k][0], bas[k][1], Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, -0.35), Vector3(sin(a) * 2.05, -0.80, -cos(a) * 2.05)), Vector2(0.58, 0.15))
 	var pied := Node3D.new(); pied.position = Vector3(0, -1.03, -1.95); pied.rotation.x = -0.45; panneau.add_child(pied)
 	if not joueur.vr and not Monde.mobile:
 		var fp := Panneau.plaque(Vector2(1.96, 0.115), null, Color(0.10, 0.08, 0.24, 0.94)); (fp.material_override as ShaderMaterial).render_priority = 18; pied.add_child(fp)
@@ -207,6 +207,7 @@ func _panneau_menu() -> void:
 
 func _txt(k: String) -> String:
 	if k == "tunnel": return "Tunnel de confort : " + ("oui" if reglages.tunnel else "non")
+	if k == "facile": return "Conduite : " + ("facile" if reglages.facile else "réaliste")
 	return "Aide au pilotage : " + ("oui" if reglages.aide else "non")
 
 func _lancer(cle: String) -> void:
@@ -220,7 +221,7 @@ func _lancer(cle: String) -> void:
 		canyon.actualiser(0.001)
 	else:
 		bateau = Embarcation.new(); add_child(bateau); bateau.preparer(m, R, 6.0); bateau.temps = monde.temps; bateau.assistance = 1.0 if reglages.aide else 0.0
-		pagayeur = Pagayeur.new(); add_child(pagayeur); pagayeur.preparer(bateau, joueur); vie.bateau = bateau
+		pagayeur = Pagayeur.new(); add_child(pagayeur); pagayeur.preparer(bateau, joueur); pagayeur.facile = reglages.facile; vie.bateau = bateau
 		bateau.choc.connect(_choc); bateau.coup_de_pagaie.connect(_coup); joueur.placer(bateau.yeux())
 	if monde.b.get("extreme", false):
 		course = Course.new(); add_child(course); course.preparer(R, m, vie_couleur()); course.compte.connect(_compte); course.porte.connect(_porte)
@@ -230,12 +231,15 @@ func _lancer(cle: String) -> void:
 	joueur.fondu_cible = 0.0; etat = Etat.JEU; joueur.veille = Joueur.Veille.JEU
 	var gestes := {
 		"kayak": "Tenez la pagaie à deux mains et plongez les pales de chaque côté\n(ou poussez le stick gauche pour vous laisser porter)", "canoe": "Une main en haut, une main en bas : plongez la pale et tirez l'eau\n(ou poussez le stick gauche pour vous laisser porter)",
-		"rafting": "Une rame dans chaque main : levez les poignées, poussez, recommencez\n(ou poussez le stick gauche pour vous laisser porter)", "canyoning": "Avancez au stick gauche, tournez au stick droit.\nDans les bassins, nagez avec les bras"}
-	var clavier := "Z Q S D ou flèches : %s  ·  souris : regarder  ·  Échap : menu" % ("marcher et nager" if m == "canyoning" else "pagayer")
+		"rafting": "Une rame dans chaque main : levez les poignées, poussez, recommencez\n(ou poussez le stick gauche pour vous laisser porter)", "canyoning": "Avancez au stick gauche ou à la gâchette droite, tournez au stick droit.\nDans les bassins, nagez avec les bras"}
+	if reglages.facile and m != "canyoning": gestes[m] = CONSIGNE
+	var clavier := "Z Q S D ou flèches : %s  ·  souris : regarder  ·  Échap : menu" % ("marcher et nager" if m == "canyoning" else ("avancer, tourner, freiner  ·  Maj : accélérer" if reglages.facile else "pagayer"))
 	if course:   # la premiere fois, le depart attend que l'on ait lu
 		if not _expliques.has(m): _expliques[m] = true; course.attente = 10.9; _dire((gestes[m] if joueur.vr else clavier) + "\nPassez dans les portes de lumière : chaque porte manquée coûte 5 secondes", 8.0)
 	else: _dire((gestes[m] if joueur.vr else clavier) + "\nSuivez la lumière et éveillez les lotus", 9.0)
 	if absent: _pause()
+
+const CONSIGNE := "Gâchette droite : avancer et accélérer\nGâchette gauche : freiner  ·  Stick : tourner\n(ou pagayez vous-même, si le cœur vous en dit)"
 
 func vie_couleur() -> Color:
 	if monde and monde.b.has("couleur"): return monde.b.couleur
@@ -252,6 +256,9 @@ func _choix(id: String) -> void:
 		"aide":
 			reglages.aide = not reglages.aide; panneau.renommer(id, _txt(id)); _ecrire_reglages()
 			if bateau: bateau.assistance = 1.0 if reglages.aide else 0.0
+		"facile":
+			reglages.facile = not reglages.facile; panneau.renommer(id, _txt(id)); _ecrire_reglages()
+			if pagayeur: pagayeur.facile = reglages.facile
 		"recentrer": joueur.recentrer()
 		"quitter": get_tree().quit()
 		"reprendre": _fermer_pause()
@@ -274,7 +281,7 @@ func _pause() -> void:
 	if canyon: sons.regler("rapide", 0.0)
 	if course: sons.regler("vent", 0.12)
 	var liste := [["reprendre", "Reprendre la course" if course else "Reprendre la balade"], ["recommencer", "Recommencer"], ["menu", "Changer de parcours" if course else "Changer de balade"], ["recentrer", "Recentrer la vue"], ["tunnel", _txt("tunnel")]]
-	if bateau: liste.append(["aide", _txt("aide")])
+	if bateau: liste.append(["facile", _txt("facile")]); liste.append(["aide", _txt("aide")])
 	_petit_panneau("Pause", "", liste)
 
 func _petit_panneau(titre: String, sous: String, liste: Array) -> void:
@@ -378,7 +385,9 @@ func _process(dt0: float) -> void:
 		if etat == Etat.JEU: _pause()
 		elif etat == Etat.PAUSE: _fermer_pause()
 	monde.fige = etat == Etat.PAUSE
-	if etat == Etat.JEU: duree += dt
+	if etat == Etat.JEU:
+		if duree < 20.0 and duree + dt >= 20.0 and joueur.vr and pagayeur and pagayeur.facile and not pagayeur.a_avance: _dire(CONSIGNE, 9.0)   # toujours pas parti : on le redit une fois
+		duree += dt
 	if etat == Etat.JEU or etat == Etat.FIN:
 		var retenu := false
 		if course and etat == Etat.JEU:

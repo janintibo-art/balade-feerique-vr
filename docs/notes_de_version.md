@@ -3,6 +3,13 @@
 - `BaladeFeerique_PCVR.exe` : pour PC. Lancez d'abord le logiciel de votre casque (SteamVR, Quest Link, Virtual Desktop…), puis le jeu. Sans casque, il se joue à l'écran, au clavier et à la souris.
 - `BaladeFeerique_Quest.apk` : pour Meta Quest 2 et Quest 3. Il s'installe avec SideQuest, le casque étant en mode développeur : [voir les étapes](https://github.com/janintibo-art/balade-feerique-vr#installer).
 
+**Nouveau : la conduite facile**
+
+- En kayak, en canoë et en raft : gâchette droite pour avancer et accélérer, gâchette gauche pour freiner, un stick au choix pour tourner. Les coups de pagaie se font tout seuls.
+- Si vous pagayez vous-même, de petits gestes lents suffisent et le bateau garde son élan entre deux coups.
+- En canyoning, la gâchette droite fait aussi avancer.
+- Pour retrouver l'effort d'avant : « Conduite : réaliste », dans le menu ou pendant la pause.
+
 **Nouveau dans la version 0.2**
 
 - Mode Extrême : quatre nouveaux paysages (volcan, glaciers, canyon rouge, gouffre aux cristaux), grandes chutes, tyrolienne, portes de lumière, chrono, médailles et records.
@@ -19,12 +26,12 @@
 - Le menu affiche le numéro de version et prévient quand aucun casque n'est trouvé.
 - Les manettes Index, Vive, Windows Mixed Reality, Cosmos et Focus 3 s'ajoutent à celles des Quest et des Pico.
 - Sur PC, le jeu baisse de lui-même la finesse de l'image si la carte graphique peine.
-- Sur Quest, tout se prépare pendant l'écran noir du chargement, pour que l'image ne se fige pas au premier lancement. Cela reste à vérifier dans un vrai casque.
+- Sur Quest, tout se prépare pendant l'écran noir du chargement, pour que l'image ne se fige pas au premier lancement. Cela reste à confirmer sur Quest 2 et Quest 3.
 
 **À savoir avant d'installer**
 
 - Windows peut afficher « Windows a protégé votre ordinateur », car le fichier n'a pas de signature payante. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
 - Sur Quest, la signature change à chaque version : retirez l'ancienne version du casque avant d'installer la nouvelle. **Vos records et vos réglages sont alors effacés.**
-- Le jeu a été essayé avec un casque et des manettes virtuels, avec les réglages du PC et ceux du Quest. Ni le `.exe` ni l'`.apk` n'ont encore été essayés dans un vrai casque : [vos retours](https://github.com/janintibo-art/balade-feerique-vr/issues) sont précieux.
+- Le jeu a été essayé une première fois dans un vrai casque. La conduite facile, elle, n'a encore été essayée qu'avec un casque et des manettes virtuels : [vos retours](https://github.com/janintibo-art/balade-feerique-vr/issues) sont précieux.
 
 Le jeu est fait avec [Godot Engine](https://godotengine.org/license), un moteur libre distribué sous licence MIT. Les licences des logiciels libres utilisés sont dans `licences.txt`.

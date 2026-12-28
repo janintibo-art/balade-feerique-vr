@@ -179,6 +179,11 @@ func stick(k: int) -> Vector2:
 
 func _t(k: Key) -> bool: return Input.is_physical_key_pressed(k)
 
+## Conduite facile : gachette droite pour avancer et accelerer, gauche pour freiner (Maj et Espace au clavier). Un doigt pose sans appuyer ne compte pas.
+func gaz() -> float: return _appui(gachette(1)) if vr else float(_t(KEY_SHIFT))
+func frein() -> float: return _appui(gachette(0)) if vr else float(_t(KEY_SPACE))
+static func _appui(v: float) -> float: return clampf((v - 0.15) / 0.75, 0.0, 1.0)
+
 func grip(k: int) -> float: return manettes[k].get_float("grip") if vr else 0.0
 func gachette(k: int) -> float: return manettes[k].get_float("trigger") if vr else 0.0
 

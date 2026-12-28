@@ -38,6 +38,14 @@ var en_air := false
 var t_air := 0.0
 var tenu := false            # retenu au depart pendant le compte a rebours
 var _eau_avant := INF
+var gaz := 0.0               # conduite facile, 0 a 1 : avance de lui-meme vers la vitesse ALLURE, en plus du courant
+var frein := 0.0             # conduite facile, 0 a 1 : retient le bateau par rapport a la rive
+var aise := 1.0              # vrais gestes en conduite facile : chaque coup de pagaie porte davantage
+var elan := 0.0              # vrais gestes en conduite facile : le bateau garde sa vitesse entre deux coups de pagaie
+var souple := 1.0            # conduite facile : les coups de pagaie montres pendant qu'on appuie tournent le bateau mais ne le secouent plus
+var biais := 0.0             # vrais gestes en conduite facile : de quel cote on pagaie le plus
+const TOUR := {"kayak": 2.2, "canoe": 0.5, "rafting": 0.7}
+const ALLURE := {"kayak": 2.6, "canoe": 2.4, "rafting": 2.2}
 var gouverne := 0.0          # au clavier ou en mode repos : la pagaie sert aussi de gouvernail
 var effort := 0.0            # 1 = le joueur pagaie, 0 = il se laisse porter
 var _fmax := 5.0
@@ -100,7 +108,7 @@ func avancer(dt: float, lames: Array) -> void:
 	var av := avant(); var dr := droite()
 	if extreme: # la coque glisse vers ou pointe l'etrave : on va ou l'on regarde
 		var t0 := R.tangente(s); var face := av.dot(t0); W += (av - t0 * face) * W.length() * 0.45 * clampf(face * 2.0, 0.0, 1.0)
-	var acc := Vector3.ZERO; var couple := 0.0; var pousse := 0.0
+	var acc := Vector3.ZERO; var couple := 0.0; var pousse := 0.0; var pagaie := 0.0; var tour := 0.0
 	# --- resistance de l'eau
 	var rel := vit - W
 	var f := rel.dot(av); var l := rel.dot(dr)
@@ -109,7 +117,7 @@ func avancer(dt: float, lames: Array) -> void:
 	# --- pales
 	for k in lames.size():
 		var p: Vector3 = lames[k]
-		var im := 0.0 if en_air else clampf(-(p.y - 0.10) / 0.24, 0.0, 1.0)
+		var im := 0.0 if en_air else clampf(-(p.y - (0.18 if aise > 1.0 else 0.10)) / 0.24, 0.0, 1.0)   # en conduite facile, effleurer l'eau suffit
 		var deb: float = immersion[k]
 		if k < lames_avant.size():
 			var v_loc: Vector3 = (p - lames_avant[k]) / dt
@@ -118,12 +126,18 @@ func avancer(dt: float, lames: Array) -> void:
 				var v_m := b * Vector3(v_loc.x, 0, v_loc.z) + vit + Vector3(rot * bras.z, 0, -rot * bras.x) - W
 				var fa := v_m.dot(av); var la := v_m.dot(dr)
 				var F := -(av * fa * absf(fa) + dr * la * absf(la) * 0.45) * float(c.pale) * im
-				F = F.limit_length(_fmax)
-				acc += F; pousse += F.length()
+				if aise > 1.0: F *= aise if fa < 0.0 else 0.25   # ramener la pale dans l'eau ne freine presque plus : la gachette est la pour cela
+				F = F.limit_length(_fmax * aise)
+				acc += F * souple; pousse += F.length(); var tire := clampf(v_loc.z * 0.9, 0.0, 1.0) * minf(im * 2.0, 1.0); pagaie += tire; tour += signf(p.x) * tire
 				couple += (bras.z * F.x - bras.x * F.z) * float(c.iner) * levier
 				if absf(fa) > 0.9 and im > 0.5 and deb <= 0.5: coup_de_pagaie.emit(k, clampf(absf(fa) / 3.0, 0.2, 1.0), pos + b * p)
 		immersion[k] = im
 	lames_avant = lames.duplicate()
+	elan = lerpf(elan, clampf(pagaie, 0.0, 1.0), 1.0 - exp(-(5.0 if pagaie > elan else 0.6) * dt)) if aise > 1.0 else 0.0
+	biais = lerpf(biais, tour, 1.0 - exp(-dt / 1.5)) if aise > 1.0 else 0.0; couple += biais * float(TOUR[genre])   # lance, le bateau suit presque la pale, qui ne le tournerait plus ; des coups alternes ne le font pas zigzaguer
+	var allant := maxf(gaz, elan * 0.75)
+	if allant > 0.0 and not arrive: acc += av * maxf(float(ALLURE[genre]) * allant - f, 0.0)
+	if frein > 0.0: acc -= (vit * 2.5).limit_length(3.5) * frein * (1.0 - 0.7 * R.remous(s))   # dans les rapides, l'eau reste la plus forte
 	# --- aide douce : la riviere aligne le bateau
 	var cap_riv := atan2(-R.dcx(s + 6.0), 1.0)
 	effort = lerpf(effort, clampf(pousse, 0.0, 1.0), 1.0 - exp(-(6.0 if pousse > 0.5 else 0.7) * dt))
@@ -131,7 +145,7 @@ func avancer(dt: float, lames: Array) -> void:
 	# le stick tient la barre ; jamais a contre-courant : elle mollit en travers
 	var dev := wrapf(cap - cap_riv, -PI, PI); couple -= gouverne * (1.5 if extreme else float(c.barre)) * clampf((1.15 + dev * signf(gouverne)) / 0.55, 0.0, 1.0)
 	if extreme: # et la riviere redresse le bateau
-		effort = maxf(effort, absf(gouverne))
+		effort = maxf(effort, minf(absf(gouverne), 1.0))
 		if absf(dev) > 0.95: couple -= signf(dev) * (absf(dev) - 0.95) * 3.5
 	couple -= rot * float(c.amo)
 	# --- berges : l'eau repousse doucement
@@ -155,7 +169,7 @@ func avancer(dt: float, lames: Array) -> void:
 			acc -= lat * signf(er) * part * poussee * (1.0 - clampf((dist - pr) / portee, 0.0, 1.0))
 	# jamais coince : apres 4 s sans avancer d'un metre, les rochers s'effacent un instant
 	fantome = maxf(fantome - dt, 0.0)
-	if arrive or tenu or s < 4.0 or absf(s - s_bloque) > 1.0: s_bloque = s; bloque = 0.0
+	if arrive or tenu or frein > 0.1 or s < 4.0 or absf(s - s_bloque) > 1.0: s_bloque = s; bloque = 0.0
 	else: bloque += dt
 	if bloque > 4.0: fantome = 5.0; bloque = 0.0
 	if en_air: acc = Vector3.ZERO; couple = wrapf(cap_riv - cap, -PI, PI) * 0.8 - rot * 1.4   # plus d'appui : le bateau file tout droit

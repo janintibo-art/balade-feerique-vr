@@ -82,7 +82,8 @@ func actualiser(dt: float) -> void:
 	var tunnel := 0.0; descente = 0.0
 	match etat:
 		E.MARCHE:
-			var st := j.stick(0); var cy := j.cam.global_transform.basis.get_euler().y
+			var st := j.stick(0); if j.vr: st.y = maxf(st.y, Joueur._appui(j.gachette(1)))   # la gachette droite fait avancer, comme en bateau
+			var cy := j.cam.global_transform.basis.get_euler().y
 			var dir := Basis(Vector3.UP, cy) * Vector3(st.x, 0, -st.y)
 			var na := nage(); var vif: bool = R.cfg.get("extreme", false); var but := dir * ((2.3 if na else 3.2) if vif else (1.45 if na else 2.1))
 			if j.vr and na: but += _brasse(dt)
