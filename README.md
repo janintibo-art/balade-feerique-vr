@@ -77,7 +77,7 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 - **Vue :** elle se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ. À tout moment, gardez le stick droit enfoncé une demi-seconde, ou passez par le menu.
 - **Pause :** le jeu s'arrête de lui-même quand on retire le casque ou, sans casque, quand on passe à une autre fenêtre.
 - **Confort :** la vue ne penche jamais. Elle suit le cap du bateau, et monte ou descend avec l'eau : très peu en kayak et en canoë, davantage en rafting et dans les chutes. Un tunnel sombre se referme autour de la vue dans les passages vifs et pendant les chutes ; il se coupe dans le menu. Pour une première fois en VR, commencez par le kayak ou le canoë du mode Balade.
-- **Manettes prévues :** Quest, Rift, Pico, Index, Vive, Windows Mixed Reality, Reverb G2, Cosmos et Focus 3.
+- **Manettes prévues :** Quest, Rift, Pico, Index, Vive, Windows Mixed Reality, Reverb G2, Cosmos et Focus 3. Sur les manettes Vive, les pavés tactiles remplacent les sticks, et la vue se recentre depuis le menu.
 
 ## Où en est le jeu
 
