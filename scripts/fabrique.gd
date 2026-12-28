@@ -560,10 +560,10 @@ func piliers() -> void:
 		poses += 1
 	for f in 3: multi(formes_[f], T[f], C[f], "Piliers%d" % f, m_sol)
 
-## Plaques de glace a la derive, pres des bords.
+## Plaques de glace echouees : un bord dans l'eau, le reste couche sur la pente de la rive. Rien dans le passage du canoe.
 func glacons() -> void:
 	if not b.has("glacons"): return
-	var ms := []
+	var ms := []; var bords := []
 	for f in 3:
 		var g := Geo.new(); var n := 9; var o := g.p(Vector3(0, 0.13, 0), Vector3.UP, Vector2.ZERO, Color(1.0, 0, 0.9, 1.0)); var h := []; var r2 := RandomNumberGenerator.new(); r2.seed = f + 3
 		for k in n: h.append(r2.randf_range(0.68, 1.12))
@@ -571,15 +571,19 @@ func glacons() -> void:
 			var a0 := TAU * k / n; var a1 := TAU * (k + 1) / n; var p0: Vector3 = Vector3(cos(a0), 0, sin(a0)) * float(h[k]); var p1: Vector3 = Vector3(cos(a1), 0, sin(a1)) * float(h[(k + 1) % n]); var y := Vector3(0, 0.12, 0); var nn := (p0 + p1).normalized(); var cl := Color(0.0, 0, 0.8, 1.0)
 			g.tri(o, g.p(p0 * 0.94 + y, Vector3.UP, Vector2.ZERO, Color(1.0, 0, 0.8, 1.0)), g.p(p1 * 0.94 + y, Vector3.UP, Vector2.ZERO, Color(1.0, 0, 0.8, 1.0)))
 			g.quad(g.p(p0 - y * 1.6, nn, Vector2.ZERO, cl), g.p(p1 - y * 1.6, nn, Vector2.ZERO, cl), g.p(p1 * 0.94 + y, nn, Vector2.ZERO, cl), g.p(p0 * 0.94 + y, nn, Vector2.ZERO, cl))
-		ms.append(g.maillage())
+		ms.append(g.maillage()); bords.append(g.v)
 	var par := {}; var essais := 0; var poses := 0
 	while poses < int(b.glacons) and essais < 4000:
 		essais += 1; var s := rng.randf_range(4.0, R.longueur - 6.0)
 		if R.remous(s) > 0.05 or absf(R.eau_y(s + 6.0) - R.eau_y(s - 6.0)) > 0.4: continue
-		var u := rng.randf_range(0.50, 0.95) * (-1.0 if rng.randf() < 0.5 else 1.0); var k := sqrt(1.0 + pow(R.dcx(s), 2.0)); var e := pow(rng.randf(), 1.6) * 1.25 + 0.35
-		var q := Vector3(R.cx(s) + u * R.demi_largeur(s) * k, R.eau_y(s) + 0.02, -s); var c := int(s / 60.0) * 3 + poses % 3
+		var cote := -1.0 if rng.randf() < 0.5 else 1.0; var e := pow(rng.randf(), 1.6) * 1.25 + 0.35; var y := R.eau_y(s); var c := int(s / 60.0) * 3 + poses % 3
+		if R.tunnel(s) > 0.02: e = minf(e, 0.85)   # la voute est tout pres
+		var tg := R.tangente(s); var lat := tg.cross(Vector3.UP).normalized() * cote; var pente := clampf((pt(s, cote, e * 1.5).y - y) / (e * 1.5), 0.0, 1.2)
+		if pente > 0.62 or pt(s, cote, e * 2.0).y - y > e * 1.24 + 0.5: continue   # la paroi tombe droit dans l'eau
+		var bs := (Basis(tg, -cote * (atan(pente) + rng.randf_range(-0.05, 0.10))) * Basis(Vector3.UP, rng.randf() * TAU)).scaled_local(Vector3(e, rng.randf_range(0.8, 1.6), e * rng.randf_range(0.7, 1.1)))
+		var tc := avance(bords[c % 3], bs, -lat, 99.0) - rng.randf_range(0.02, 0.24); var q := pt(s, cote, tc); q.y = y + pente * tc + 0.04
 		if not par.has(c): par[c] = [[], []]
-		par[c][0].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(e, rng.randf_range(0.8, 1.6), e * rng.randf_range(0.7, 1.1))), q)); par[c][1].append(Color.WHITE); poses += 1
+		par[c][0].append(Transform3D(bs, q)); par[c][1].append(Color.WHITE); poses += 1
 	for c in par: multi(ms[c % 3], par[c][0], par[c][1], "Glacons%d" % c, m_sol, 0, 110, false)
 
 ## Tunnels : une voute au-dessus de l'eau, un toit de roche et deux bouches dechiquetees.
