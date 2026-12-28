@@ -361,11 +361,14 @@ func rochers() -> void:
 			q.y = minf(q.y, dessine(s, cote, t)) - e * 0.25
 			var m := k % 3; var bs := base_rot(e, 0.4)
 			if t < 3.0 and not b.has("activites"):   # la coque longe la rive et passait a travers : le rocher recule jusqu'a la laisser passer (a pied, au canyon, l'oeil reste au-dessus)
-				var y := R.eau_y(s) - q.y; var d := avance(po[m], bs, R.tangente(s).cross(Vector3.UP).normalized() * -cote, y + 1.6, y); var ta := d + passage(s, cote)
-				if d > 0.0 and ta > t:
-					q = pt(s, cote, ta)
-					if not pente_ok(q, 1.3) or q.y > R.eau_y(s) + 0.9: continue   # au pied d'une paroi, il n'y a pas la place
-					q.y = minf(q.y, dessine(s, cote, ta)) - e * 0.25
+				var place := true
+				for n in 6:   # plus haut sur la rive, il presente un flanc plus large : on recommence tant qu'il deborde
+					var y := R.eau_y(s) - q.y; var d := avance(po[m], bs, R.tangente(s).cross(Vector3.UP).normalized() * -cote, y + 1.6, y); var ta := d + passage(s, cote)
+					if d <= 0.0 or ta <= t + 0.01: break
+					t = ta; q = pt(s, cote, t); place = pente_ok(q, 1.3) and q.y <= R.eau_y(s) + 0.9
+					if not place: break
+					q.y = minf(q.y, dessine(s, cote, t)) - e * 0.25
+				if not place: continue   # au pied d'une paroi, il n'y a pas la place
 			var vu := lerpf(0.35, 1.0, au_soleil(q.x, -q.z, q.y)); T[m].append(Transform3D(bs, q)); C[m].append(Color(1.0, vu, vu, 1.0))   # Quest : soleil recu
 		for r in R.rochers:
 			if r.y >= s0 and r.y < s0 + 50.0:
