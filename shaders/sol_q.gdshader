@@ -9,7 +9,8 @@ varying vec3 wp; varying vec4 l; varying vec3 halo; varying vec2 pl;
 void vertex(){
 	halo=CUSTOM0.rgb;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz; vec3 n=normalize(mat3(MODEL_MATRIX)*NORMAL); float ao=mix(0.35,1.0,COLOR.a);
-	l=vec4((q_amb*ao+q_soleil*max(dot(n,q_dir),0.0)*mix(1.0,ao,0.75))*mix(0.55,1.0,COLOR.a),n.y);
+	float vu=INSTANCE_CUSTOM.r>0.5?mix(INSTANCE_CUSTOM.g,INSTANCE_CUSTOM.b,clamp(VERTEX.y,0.0,1.0)):1.0; // part du soleil que la gorge laisse aux colonnes et aux rochers
+	l=vec4((q_amb*ao+q_soleil*max(dot(n,q_dir),0.0)*vu*mix(1.0,ao,0.75))*mix(0.55,1.0,COLOR.a),n.y);
 	// pl : x = abscisse du grand dessin le long de la paroi, y = part de la face tournee vers l'amont ou l'aval.
 	// x+z ne bougeait plus sur une paroi en biais et la pierre filait en trainees ; rochers et colonnes, poses un a un, le gardent
 	pl=vec2(wp.z+(INSTANCE_CUSTOM.r>0.5?1.0:0.35)*wp.x,n.z*n.z/(n.x*n.x+n.z*n.z+0.001));

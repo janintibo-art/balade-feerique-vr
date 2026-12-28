@@ -54,13 +54,17 @@ func hg(x: float, s: float) -> float:
 	var i := int(fx); var j := int(fy); fx -= i; fy -= j
 	return lerpf(lerpf(grille[j * gw + i], grille[j * gw + i + 1], fx), lerpf(grille[(j + 1) * gw + i], grille[(j + 1) * gw + i + 1], fx), fy)
 
-func lumiere(x: float, s: float, y: float, voutes := false) -> float:
+## Part du soleil que les falaises laissent passer en un point.
+func au_soleil(x: float, s: float, y: float) -> float:
 	var d := 5.0; var l := 1.0
-	while d < 170.0:
+	while d < 170.0 and l > 0.0:
 		var e := hg(x + soleil.x * d, s - soleil.z * d) - (y + 0.8 + soleil.y * d)
 		if e > 0.0: l = minf(l, clampf(1.0 - e / (0.10 * d + 0.6), 0, 1))
-		if l <= 0.0: break
 		d *= 1.22
+	return l
+
+func lumiere(x: float, s: float, y: float, voutes := false) -> float:
+	var l := au_soleil(x, s, y)
 	if voutes and l > 0.0: l = minf(l, 1.0 - voute(Vector3(x, y, -s)) * (0.5 if b.get("nuit", false) else 1.0))   # ombre plus legere sous la lune
 	var ao := clampf(1.0 - (maxf(hg(x + 7, s), y) + maxf(hg(x - 7, s), y) + maxf(hg(x, s + 7), y) + maxf(hg(x, s - 7), y) - 4.0 * y) / 70.0, 0.35, 1.0)
 	return (0.42 + 0.58 * l) * ao * (1.0 - 0.72 * R.tunnel(s) * (1.0 - smoothstep(6.0, 14.0, y - R.eau_y(s))))
@@ -667,7 +671,7 @@ func orgues() -> void:
 					var ht := (0.9 + r * (1.5 + 2.4 * masque) + 1.3 * br.get_noise_2d(s * 9.0 + 70.0, r * 40.0 + cote * 90.0) * (1.0 + r * 0.45) + rng.randf() * 0.35) * smoothstep(-0.04, 0.16, masque)
 					var haut := maxf(q.y, eau_) + ht; var bas := minf(q.y, eau_) - 1.0
 					if ht < 0.12: continue
-					T.append(Transform3D(Basis(Vector3.UP, 0.13).scaled(Vector3(0.70, haut - bas, 0.70)), Vector3(q.x, bas, q.z))); C.append(Color.WHITE)
+					T.append(Transform3D(Basis(Vector3.UP, 0.13).scaled(Vector3(0.70, haut - bas, 0.70)), Vector3(q.x, bas, q.z))); C.append(Color(1.0, au_soleil(q.x, s, lerpf(eau_, haut, 0.25)), au_soleil(q.x, s, haut), 1.0))   # Quest : soleil recu en bas et en haut
 		# melange : le Quest n'en garde qu'une partie sans laisser de trou
 		multi(mesh, T, C, "Orgues%d" % idx, m_sol, 0, 170); idx += 1; s0 += 50.0
 
