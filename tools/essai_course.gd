@@ -34,7 +34,7 @@ func _go() -> void:
 			t += dt; var p: Vector3 = bat.pos if bat else ca.oeil; oeil[0] = bat.yeux().origin if bat else ca.oeil; var s := -p.z
 			var ordre: Vector2 = Pilote.bateau(bat, co, appui) if bat else Pilote.canyon(ca, co, j, appui)
 			file.append(ordre); if file.size() > int(retard / dt): j.o = file.pop_front()
-			var retenu := co.actualiser(dt, p, j, Transform3D.IDENTITY)
+			var retenu := co.actualiser(dt, p)
 			if bat:
 				bat.avancer(dt, pa.actualiser(dt)); fini = bat.arrive; vmax = maxf(vmax, bat.vit.length()); creux = maxf(creux, bat._eau_avant - bat.pos.y); lent = lent + dt if bat.vit.length() < 1.2 and co.parti and not fini else 0.0
 				if lent > pire: pire = lent; ou_lent = s
