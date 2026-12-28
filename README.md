@@ -55,10 +55,10 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 
 1. Créez un compte développeur Meta et faites-le vérifier ([marche à suivre de Meta, en anglais](https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/)). Il faut avoir au moins 18 ans.
 2. Dans l'application Meta Horizon du téléphone, ouvrez les paramètres de votre casque et activez le mode développeur.
-3. Sur l'ordinateur, ouvrez la [page d'installation de SideQuest](https://sidequestvr.com/setup-howto) (en anglais) et installez l'application pour ordinateur (« SideQuest desktop app », aussi appelée « Advanced Installer »).
-4. Ouvrez SideQuest et branchez le casque avec un câble USB. Dans le casque, autorisez le débogage USB. Les boutons à utiliser sont en haut de la fenêtre de SideQuest : leur nom s'affiche quand on passe la souris dessus.
-5. Si une ancienne version du jeu est déjà installée, retirez-la : bouton « Currently installed apps », roue dentée du jeu, puis « Uninstall App ». **Vos records et vos réglages sont alors effacés.**
-6. Cliquez sur le bouton « Install APK file from folder on computer » et choisissez `BaladeFeerique_Quest.apk`. Le jeu se trouve ensuite dans la bibliothèque du casque, dans « Sources inconnues ».
+3. Sur l'ordinateur, ouvrez la [page de SideQuest](https://sidequestvr.com/setup-howto) (en anglais) et installez « SideQuest desktop app », l'application pour ordinateur (bouton « Download for Windows » sur un PC).
+4. Ouvrez SideQuest et branchez le casque avec un câble USB. Dans le casque, autorisez le débogage USB.
+5. Si une ancienne version du jeu est déjà installée, désinstallez-la d'abord, depuis la bibliothèque du casque ou depuis SideQuest. **Vos records et vos réglages sont alors effacés.**
+6. Glissez le fichier `BaladeFeerique_Quest.apk` dans la fenêtre de SideQuest, ou passez par son bouton d'installation d'un fichier APK. Le jeu se trouve ensuite dans la bibliothèque du casque, dans « Sources inconnues ».
 
 ## Commandes
 
