@@ -542,7 +542,8 @@ static func potence(portee: float, haut: float, corde: float) -> Node3D:
 	return r
 
 ## Porte de lumiere qui marque la fin de la balade.
-static func porte(rayon: float, teinte: Color) -> Node3D:
+## eau : hauteur du centre au-dessus de l'eau calme (par defaut celle de l'arrivee), 0 = pas de reflet peint.
+static func porte(rayon: float, teinte: Color, eau := 1.6) -> Node3D:
 	var r := Node3D.new(); r.name = "Porte"; var g := Geo.new(); var pts := []; var ry := []
 	for k in 65:
 		var a := TAU * k / 64.0; pts.append(Vector3(cos(a) * rayon, sin(a) * rayon, 0)); ry.append(0.085)
@@ -553,8 +554,18 @@ static func porte(rayon: float, teinte: Color) -> Node3D:
 			var a := TAU * k / 128.0; var e := 0.22 + 0.05 * sin(a * 6.0); var b := a * 8.0 + TAU * t / 3.0
 			p2.append(Vector3(cos(a), sin(a), 0) * (rayon + cos(b) * e) + Vector3(0, 0, sin(b) * e)); r2.append(0.022)
 		g.tube(p2, r2, 5, Color(1, 0.96, 0.9, 1))
-	var m := StandardMaterial3D.new(); m.albedo_color = teinte; m.vertex_color_use_as_albedo = true; m.emission_enabled = true; m.emission = teinte; m.emission_energy_multiplier = 1.5; m.roughness = 0.4
+	var m := StandardMaterial3D.new(); m.albedo_color = teinte; m.vertex_color_use_as_albedo = true; m.emission_enabled = true; m.emission = teinte; m.emission_energy_multiplier = 1.0 if Monde.mobile else 1.5; m.roughness = 0.4
 	r.add_child(noeud(g.maillage(), m, "Anneau", false))
+	if not Monde.mobile: return r
+	var h := Geo.new(); var n := 72   # le Quest n'a ni halo d'image ni vrais reflets : on les peint
+	for k in n + 1:
+		var a := TAU * k / n; var o := Vector3(cos(a), sin(a), 0); var i := h.v.size()
+		for c in [-1.0, 1.0]: h.p(o * rayon, Vector3(-o.y, o.x, 0), Vector2(c, 0), Color.WHITE)
+		if k > 0: h.quad(i - 2, i - 1, i + 1, i)
+	var ruban := h.maillage()
+	for e: float in ([0.0, eau] if eau > 0.0 else [0.0]):
+		var ml := ShaderMaterial.new(); ml.shader = load("res://shaders/lueur_porte.gdshader"); ml.set_shader_parameter("teinte", teinte); ml.set_shader_parameter("eau", e); ml.render_priority = 4
+		var l := noeud(ruban, ml, "Reflet" if e > 0.0 else "Halo", false); l.extra_cull_margin = 2.0 * e + 1.0; r.add_child(l)
 	return r
 
 ## Tyrolienne : deux portiques, un cable et un chariot a poignee.
