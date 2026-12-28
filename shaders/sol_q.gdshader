@@ -36,7 +36,7 @@ void fragment(){
 	vec3 col=mix(roche,herbe,veg);
 	col=mix(col,sable*(0.75+0.4*t2.r),COLOR.g*(1.0-veg*0.4)*smoothstep(0.35,0.7,l.a));
 	float lit=smoothstep(0.86,1.0,COLOR.g);
-	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),lit); lit*=smoothstep(0.72,0.88,l.a);
+	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),lit*smoothstep(0.35,0.7,l.a)); lit*=smoothstep(0.72,0.88,l.a);
 	if(lit>0.0){ // galets : ils foncent ou eclaircissent le sable mouille ; hors de l'eau, par taches seulement
 		vec3 ga=texture(bruit,wp.xz*0.95+(t2.rb-0.5)*0.07).rgb;
 		float gros=smoothstep(0.13,0.24,t2.g+(ga.r-0.5)*0.16)*smoothstep(0.35,0.50,(s1.b+t2.b)*0.5);

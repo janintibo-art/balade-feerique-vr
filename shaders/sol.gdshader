@@ -45,7 +45,7 @@ void fragment(){
 	col=mix(col,sb,COLOR.g*(1.0-veg*0.4)*smoothstep(0.35,0.7,wn.y));
 	// lit de la riviere et rive mouillee : plus sombre, plus frais
 	float lit=smoothstep(0.86,1.0,COLOR.g);
-	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),lit); lit*=smoothstep(0.60,0.85,wn.y);
+	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),lit*smoothstep(0.35,0.7,wn.y)); lit*=smoothstep(0.60,0.85,wn.y);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	lit*=0.5; // ce rendu durcit les contrastes
 #endif
