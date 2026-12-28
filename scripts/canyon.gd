@@ -78,6 +78,7 @@ func actualiser(dt: float) -> void:
 			var lim := R.demi_largeur(s) + 0.35; var e := R.ecart(oeil.x, s); var kk := sqrt(1.0 + pow(R.dcx(s), 2.0))
 			# la paroi peut avancer dans l'eau : on garde toujours 60 cm de marge
 			while lim > 0.8 and maxf(R.sol(R.cx(s) + signf(e) * (lim + 0.6) * kk, s), R.sol(R.cx(s - 0.5) + signf(e) * (lim + 0.6) * kk, s - 0.5)) > R.eau_y(s) + 0.75: lim -= 0.25
+			lim = minf(lim, R.pied(s, signf(e), 0.75) - 0.6)
 			if absf(e) > lim: oeil.x = move_toward(oeil.x, R.cx(s) + signf(e) * lim * kk, (vit.length() + 1.0) * dt)   # la paroi avance par crans : on s'en ecarte en douceur
 			if s < s_min: oeil.z = -s_min
 			if idx < R.chutes.size():

@@ -194,7 +194,7 @@ func eau() -> void:
 			if s > c[0] - 1.5 and s < c[0] + c[2] + 0.5: pas = minf(pas, 0.25 if c[2] < 6.0 else 0.7)
 			elif s + pas > c[0] - 1.5 and s < c[0]: pas = minf(pas, 0.5)
 		s += pas
-	var U := [-1.12, -0.98, -0.85, -0.65, -0.4, -0.13, 0.13, 0.4, 0.65, 0.85, 0.98, 1.12]
+	var U := Riviere.COLONNES   # et les teintes posees plus bas : Riviere.vague refait le meme calcul pour les bateaux
 	var nc := U.size(); var taille := 70; var idx := 0
 	for j0 in range(0, L.size() - 1, taille):
 		var g := Geo.new(); var j1 := mini(j0 + taille, L.size() - 1); var aabb := AABB()

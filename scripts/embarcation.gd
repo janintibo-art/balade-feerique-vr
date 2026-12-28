@@ -56,6 +56,12 @@ func preparer(g: String, riv: Riviere, s0: float) -> void:
 	cap = atan2(-R.dcx(s0), 1.0); vit = R.courant(pos.x, s0) * 0.6
 	_poser()
 
+## Jusqu'ou le milieu du bateau peut s'ecarter de l'axe, d'un cote : 45 cm entre la coque et la rive, et jamais dans le pied d'une falaise, de la proue a la poupe.
+static func bord(riv: Riviere, q: Dictionary, s: float, cote: float) -> float:
+	var l := float(q.dl) + 0.4; var w := riv.demi_largeur(s) - 0.45
+	for d: float in [-l, 0.0, l]: w = minf(w, riv.pied(s + d, cote, -0.10) - 0.15)
+	return w - float(q.dw)
+
 func avant() -> Vector3: return Vector3(-sin(cap), 0, -cos(cap))
 func droite() -> Vector3: return Vector3(cos(cap), 0, -sin(cap))
 func yeux() -> Transform3D:
@@ -107,12 +113,12 @@ func avancer(dt: float, lames: Array) -> void:
 		if absf(dev) > 0.95: couple -= signf(dev) * (absf(dev) - 0.95) * 3.5
 	couple -= rot * float(c.amo)
 	# --- berges : l'eau repousse doucement
-	var hw := R.demi_largeur(s); var e := R.ecart(pos.x, s); var lim := hw - float(c.dw) - 0.55
+	var e := R.ecart(pos.x, s); var lim := bord(R, c, s, signf(e)) - 0.10
 	var tg := R.tangente(s); var lat := Vector3(-tg.z, 0, tg.x)
-	var bord := clampf((absf(e) - lim * 0.72) / maxf(lim * 0.28, 0.1), 0.0, 1.5)
-	acc -= lat * signf(e) * bord * bord * 2.4 * lerpf(0.5, 1.0, assistance)
+	var pres := clampf((absf(e) - lim * 0.72) / maxf(lim * 0.28, 0.1), 0.0, 1.5)
+	acc -= lat * signf(e) * pres * pres * 2.4 * lerpf(0.5, 1.0, assistance)
 	# le nez glisse le long de la berge au lieu de s'y planter
-	if av.dot(lat) * signf(e) > 0.0: couple += wrapf(cap_riv - cap, -PI, PI) * bord * 1.8
+	if av.dot(lat) * signf(e) > 0.0: couple += wrapf(cap_riv - cap, -PI, PI) * pres * 1.8
 	# l'eau contourne les rochers et emporte le bateau avec elle
 	var portee := 4.5 + (vit.length() * 0.7 if extreme else 0.0); var poussee := 3.4 * (1.0 + vit.length() * 0.20 if extreme else 1.0)
 	for r in R.rochers:
@@ -129,7 +135,7 @@ func avancer(dt: float, lames: Array) -> void:
 	if tenu: acc = Vector3.ZERO; vit = Vector3.ZERO; couple = -rot * 2.0
 	vit += acc * dt; rot = clampf(rot + couple * dt, -1.4, 1.4)
 	pos.x += vit.x * dt; pos.z += vit.z * dt; cap = wrapf(cap + rot * dt, -PI, PI)
-	s = -pos.z; e = R.ecart(pos.x, s); hw = R.demi_largeur(s); lim = hw - float(c.dw) - 0.45
+	s = -pos.z; e = R.ecart(pos.x, s); lim = bord(R, c, s, signf(e))
 	if absf(e) > lim:
 		var tt := sqrt(1.0 + pow(R.dcx(s), 2.0)); pos.x = R.cx(s) + signf(e) * lim * tt
 		var vn := vit.dot(lat) * signf(e)

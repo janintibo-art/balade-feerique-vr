@@ -31,6 +31,7 @@ vec3 reflet_rive(vec3 r, vec2 u, vec3 ciel){
 	vec3 c=mix(rive_v,rive_r,raide)*(0.55+0.9*n2)*(rive_ca+rive_cs*(0.10+0.62*sol))*(0.55+0.45*smoothstep(0.0,3.0,y));
 	return mix(ciel,mix(c,ciel_h,1.0-exp(-d*0.010)),dans);
 }
+// la vague est aussi calculee par Riviere.vague, que suivent les bateaux : changer l'une, c'est changer l'autre (tools/essai_eau.gd les compare)
 void vertex(){
 	bords=CUSTOM0;
 	wp=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
