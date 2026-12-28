@@ -33,5 +33,9 @@ void fragment(){
 	vec3 col=mix(roche,herbe,veg);
 	col=mix(col,sable*(0.75+0.4*t2.r),COLOR.g*(1.0-veg*0.4)*smoothstep(0.35,0.7,l.a));
 	col*=mix(vec3(1.0),vec3(0.50,0.66,0.62),smoothstep(0.86,1.0,COLOR.g));
-	ALBEDO=col*(l.rgb+halo)+q_voile+lueur*smoothstep(0.10,0.0,s1.g)*(1.0-veg)*0.6*(lueur_part>0.0?mix(1.0,smoothstep(0.50,0.66,texture(bruit,vec2((wp.x+wp.z)*0.011,wp.y*0.021)).r),lueur_part):1.0);
+	// la lave craquelle la roche en plaques ; la glace et le cristal y courent en filets, jamais en mailles fermees ni sur le sable
+	float ve=0.0;
+	if(lueur_part>0.95) ve=smoothstep(0.10,0.0,s1.g)*smoothstep(0.50,0.66,texture(bruit,vec2((wp.x+wp.z)*0.011,wp.y*0.021)).r);
+	else if(lueur.b>0.0) ve=1.3*smoothstep(0.12,0.0,lueur_part>0.0?texture(bruit,h+(s2.rb-0.5)*0.06).g:s1.g)*smoothstep(0.35,0.60,s2.r)*mix(1.0,smoothstep(0.42,0.60,s1.b),lueur_part)*(1.0-COLOR.g*smoothstep(0.35,0.7,l.a));
+	ALBEDO=col*(l.rgb+halo)+q_voile+lueur*ve*(1.0-veg)*0.6;
 }

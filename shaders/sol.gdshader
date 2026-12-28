@@ -62,5 +62,9 @@ void fragment(){
 	vec3 gr=sign(det)*((dFdx(ht)+hx)*r1+(dFdy(ht)+hy)*r2);
 	NORMAL=normalize(abs(det)*NORMAL-gr*smoothstep(70.0,12.0,length(VERTEX)));
 #endif
-	EMISSION=lueur*smoothstep(0.10,0.0,s1.g)*(1.0-veg)*0.6*mix(1.0,smoothstep(0.50,0.66,texture(bruit,vec2((wp.x+wp.z)*0.011,wp.y*0.021)).r),lueur_part)+col*halo;
+	// la lave craquelle la roche en plaques ; la glace et le cristal y courent en filets, jamais en mailles fermees ni sur le sable
+	float ve=0.0;
+	if(lueur_part>0.95) ve=smoothstep(0.10,0.0,s1.g)*smoothstep(0.50,0.66,texture(bruit,vec2((wp.x+wp.z)*0.011,wp.y*0.021)).r);
+	else if(lueur.b>0.0) ve=1.7*smoothstep(0.12,0.0,texture(bruit,(kx>0.5?wp.zy:wp.xy)*vec2(0.055,0.085)+(s2.rb-0.5)*0.06).g)*smoothstep(0.35,0.60,s2.r)*mix(1.0,smoothstep(0.42,0.60,s1.b),lueur_part)*(1.0-COLOR.g*smoothstep(0.35,0.7,wn.y));
+	EMISSION=lueur*ve*(1.0-veg)*0.6+col*halo;
 }
