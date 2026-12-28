@@ -266,7 +266,8 @@ func _casque(porte_: bool) -> void:
 func _notification(q: int) -> void:
 	if joueur == null or joueur.vr or auto != Vector2.ZERO: return
 	if q == NOTIFICATION_APPLICATION_FOCUS_OUT: _casque.call_deferred(false)   # plus tard : pendant une annonce, add_child est refuse
-	elif q == NOTIFICATION_APPLICATION_FOCUS_IN: _casque.call_deferred(true)
+	elif q == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_casque.call_deferred(true); if panneau: panneau.ouverture = 0.0   # le clic qui ramene dans la fenetre n'appuie sur aucun bouton
 
 func _pause() -> void:
 	etat = Etat.PAUSE; bulle.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; sons.regler("corde", 0.0)
