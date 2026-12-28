@@ -75,8 +75,12 @@ jobs:
         run: |
           (Get-Item jeu/BaladeFeerique_PCVR.exe).VersionInfo | Format-List ProductName, ProductVersion, CompanyName
           $p = Start-Process -FilePath jeu/BaladeFeerique_PCVR.exe -ArgumentList '--headless','--xr-mode','off','--','--verif' -PassThru -RedirectStandardOutput sortie.txt -RedirectStandardError erreurs.txt
-          if (-not $p.WaitForExit(420000)) { $p.Kill(); Write-Host "::error::le jeu ne s'est pas terminé" }
+          $null = $p.Handle   # sans cette lecture, ExitCode reste vide
+          $fini = $p.WaitForExit(420000)
+          if (-not $fini) { $p.Kill(); Write-Host "::error::le jeu ne s'est pas terminé" }
           Get-Content sortie.txt, erreurs.txt | Select-Object -First 80
+          if (-not $fini) { exit 1 }
+          if ($p.ExitCode -ne 0) { Write-Host "::error::le jeu a fini avec le code $($p.ExitCode)"; exit 1 }
           if (-not (Select-String -Path sortie.txt -Pattern 'VERIF TOUT BON' -Quiet)) { exit 1 }
 
   quest:
