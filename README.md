@@ -80,13 +80,13 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 
 ## Où en est le jeu
 
-Les quatre balades et les quatre parcours extrêmes se jouent du début à la fin. À chaque version, il est essayé avec un casque et des manettes virtuels, en rendu PC et en rendu Quest. **Il n'a pas encore été essayé dans un vrai casque** : la fluidité sur Quest 2 et Quest 3 et le geste de la pagaie restent à régler avec vos retours.
+Les quatre balades et les quatre parcours extrêmes se jouent du début à la fin. Avant chaque version, des essais automatiques ouvrent le menu, le kayak et le canyoning dans un casque virtuel, avec les réglages du PC et ceux du Quest. Le `.exe` est lancé sous Windows, sans casque, et ouvre ses huit parcours. L'`.apk` est contrôlé, mais pas lancé.
+
+**Ni le `.exe` ni l'`.apk` n'ont encore été essayés dans un vrai casque.** La fluidité sur Quest 2 et Quest 3 et le geste de la pagaie restent à régler avec [vos retours](https://github.com/janintibo-art/balade-feerique-vr/issues). Indiquez le numéro de version, écrit dans le menu du jeu.
 
 ![Le rafting avec les réglages Quest](docs/captures/quest.jpg)
 
 Sur Quest, la lumière est calculée plus simplement et la végétation est moins dense. Si le casque peine, le jeu retire tout seul du feuillage lointain.
-
-Sur PC, le jeu mesure le temps de la carte graphique et règle seul la finesse de l'image pour tenir la cadence du casque.
 
 ## Fabriquer le jeu soi-même
 
