@@ -111,11 +111,12 @@ func terrain() -> void:
 			var d := P[mini(j + 1, L.size() - 1) * nc + i] - P[maxi(j - 1, 0) * nc + i]
 			N[j * nc + i] = a.cross(d).normalized()
 			if N[j * nc + i].y < 0: N[j * nc + i] = -N[j * nc + i]
-	var pas := 36; var idx := 0; var perso := b.has("murs") or not lueurs.is_empty()
+	var pas := 36; var idx := 0; var perso := b.has("murs") or not lueurs.is_empty(); var rid := []
+	for s: float in L if b.has("murs") else []: rid.append([rideau(s, -1.0), rideau(s, 1.0)])
 	for j0 in range(0, L.size() - 1, pas):
 		var g := Geo.new(); var j1 := mini(j0 + pas, L.size() - 1)
 		for j in range(j0, j1 + 1):
-			var rid := [rideau(L[j], -1.0), rideau(L[j], 1.0)] if b.has("murs") else [[], []]; var ref := [reflet(L[j], -1.0), reflet(L[j], 1.0)]
+			var ref := [reflet(L[j], -1.0), reflet(L[j], 1.0)]
 			for i in nc:
 				var q := P[j * nc + i]; var t: float = absf(cols[i][1])
 				var s2 := -q.z
@@ -126,9 +127,11 @@ func terrain() -> void:
 					om -= 0.13 * minf(arbres_places.get(Vector2i(int(floor(q.x / 4.0)), int(floor(s2 / 4.0))) + dd, 0.0), 1.0)
 				var lu := lumiere(q.x, s2, q.y, true)
 				if perso:
-					var hl := halo(q); var r: Array = rid[int(cols[i][0] > 0.0)]
-					if not r.is_empty() and t > 1.5 and t < 18.0:   # mousse : la roche verdit et s'eclaire autour des rideaux de plantes
-						var h: float = q.y - r[3]; hl += (b.murs.mousse as Vector3) * float(r[0]) * smoothstep(r[2] - 5.0, r[2] + 1.0, h) * (1.0 - smoothstep(r[1], r[1] + 5.0, h)) * (1.0 - lu) * (1.0 - smoothstep(0.6, 0.9, N[j * nc + i].y))
+					var hl := halo(q); var mo := 0.0
+					for o in range(-3, 4) if t > 1.5 and t < 18.0 and not rid.is_empty() else []:   # mousse : la roche verdit et s'eclaire autour des rideaux de plantes, en fondu le long de la rive
+						var r: Array = rid[clampi(j + o, 0, L.size() - 1)][int(cols[i][0] > 0.0)]
+						if not r.is_empty(): var h: float = q.y - r[3]; mo += (4 - absi(o)) / 16.0 * float(r[0]) * smoothstep(r[2] - 4.0, r[2] + 2.0, h) * (1.0 - smoothstep(r[1], r[1] + 5.0, h))
+					if mo > 0.0: hl += (b.murs.mousse as Vector3) * mo * clampf(0.85 + 1.3 * R.nb.get_noise_3d(q.x * 4.0, q.y * 4.0, q.z * 4.0), 0.25, 1.3) * (1.0 - lu) * (1.0 - smoothstep(0.6, 0.9, N[j * nc + i].y))
 					if t > 0.3: hl += (ref[int(cols[i][0] > 0.0)] as Vector3) * (1.0 - lu) * (1.0 - smoothstep(15.0, 40.0, q.y - R.eau_y(s2))) * (1.0 - 0.6 * smoothstep(0.6, 0.9, N[j * nc + i].y))
 					g.perso.append_array([hl.x, hl.y, hl.z, 0.0])
 				g.p(q, N[j * nc + i], Vector2.ZERO, Color(1.0 - sab * 0.85, sab, clampf(0.5 + R.na.get_noise_2d(q.x * 3.0, s2 * 3.0), 0, 1), lu * maxf(om, 0.5)))
@@ -844,10 +847,11 @@ func murs() -> void:
 					var s1 := s + rng.randf_range(-0.5, 0.5); var h := y + rng.randf_range(-0.4, 0.4); var e := rng.randf_range(0.85, 1.15) * lerpf(0.75, 1.35, luxe)
 					if pousse(lots, especes[0], 0, s1, cote, r[3] + h, e, j.feuilles, 0.6 + ton * 1.1 - 0.45 * f, portes) and rng.randf() < float(j.fleuri) * smoothstep(-0.25, 0.15, brin + ton): pousse(lots, especes[2], 2, s1 + rng.randf_range(-0.5, 0.5), cote, r[3] + h - 0.2, e, j.fleurs, 0.5 + brin, portes)
 				y -= 1.7
-			if not gel and rng.randf() < (0.07 + 0.17 * float(r[5])) * float(j.dense):   # une fissure : des touffes en ligne
-				var h0 := rng.randf_range(2.8, minf(r[4], 15.0)); var pente := rng.randf_range(-0.45, 0.45)
-				for k in 3 + rng.randi() % 6:
-					var u := (k + rng.randf_range(-0.35, 0.35)) * 0.6; var q := 1 if rng.randf() < 0.75 else 0; pousse(lots, especes[q], q, s + u, cote, r[3] + h0 + u * pente, rng.randf_range(0.40, 0.85) * (0.7 + 0.3 * q), j.fougeres, 0.5 + brin, portes)
+			if not gel and rng.randf() < (0.07 + 0.17 * float(r[5])) * float(j.dense):   # une fissure en biais : grosses touffes serrees au milieu, petites aux deux bouts
+				var h0 := rng.randf_range(2.8, minf(r[4], 15.0)); var pente := rng.randf_range(0.3, 1.0) * (1.0 if rng.randf() < 0.5 else -1.0); var n := 4 + rng.randi() % 5
+				for k in n:
+					var c := 2.0 * (k + 0.5 + rng.randf_range(-0.4, 0.4)) / n - 1.0; var u := 0.24 * n * signf(c) * pow(absf(c), 1.3); var q := 1 if rng.randf() < 0.75 else 0
+					pousse(lots, especes[q], q, s + u, cote, r[3] + h0 + u * pente + rng.randf_range(-0.12, 0.12), lerpf(0.95, 0.38, absf(c)) * rng.randf_range(0.85, 1.15) * (0.7 + 0.3 * q), j.fougeres, 0.5 + brin, portes)
 	for c in lots: multi(especes[c % 10], lots[c][0], lots[c][1], "Lianes%d" % c, m_lum if gel else (mg if c % 10 == 2 else mf), 0, 190, false)
 
 ## Accroche une plante a la paroi dessinee, si la place est libre. e = taille, ton = 0..1 dans la gamme de couleurs.
