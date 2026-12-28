@@ -27,6 +27,7 @@ func preparer(riv: Riviere, g: String, c: Color) -> void:
 	for k: String in places: portes[int(k)].e = float(places[k])
 	for p in portes: _fabriquer(p)
 	cadran = Panneau.texte("", 0.092 if g != "canyoning" else 0.060, Color(1, 0.97, 0.88), 0.0, 26); cadran.no_depth_test = g == "canyoning"; add_child(cadran); _ecrire()
+	cadran.outline_size = 50; cadran.outline_modulate.a = 1.0   # une bande sombre et pleine : devant l'avant du raft, le soleil ou l'ecume, les lettres blanches se perdaient
 	if g == "canyoning":   # le reflet du guide passe juste derriere : sans fond, il efface les chiffres
 		var f := Panneau.plaque(Vector2(0.86, 0.105), null, Color(0.07, 0.07, 0.19, 0.62)); f.position.z = -0.010; (f.material_override as ShaderMaterial).render_priority = 18; cadran.add_child(f)
 
