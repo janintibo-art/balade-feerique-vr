@@ -136,6 +136,7 @@ func _input(e: InputEvent) -> void:
 var _clic := 0.0   # depuis quand le stick droit est enfonce : un appui involontaire ne doit pas faire tourner la vue
 func _process(dt: float) -> void:
 	if vr: _veiller(dt); _clic = _clic + dt if manettes[1].is_button_pressed("primary_click") else 0.0
+	else: var q := get_viewport().get_visible_rect().size; cam.fov = clampf(rad_to_deg(2.0 * atan(1.28 * q.y / maxf(q.x, 1.0))), 78.0, 115.0)   # fenetre etroite : la vue s'elargit, et les quatre cartes du menu restent a l'ecran
 	fondu = move_toward(fondu, fondu_cible, dt * 2.2)
 	voile_m.set_shader_parameter("fondu", smoothstep(0.0, 1.0, fondu))
 	var tu := tunnel if vr and tunnel_actif else 0.0; voile_m.set_shader_parameter("tunnel", tu); voile.visible = fondu > 0.002 or tu > 0.01
