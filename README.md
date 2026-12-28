@@ -51,13 +51,14 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 - Windows peut afficher « Windows a protégé votre ordinateur », car le fichier n'a pas de signature payante. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
 - Si le jeu s'ouvre à l'écran alors que votre casque est branché (le menu le signale), fermez-le. Vérifiez que SteamVR, Quest Link ou Virtual Desktop est lancé et choisi comme moteur OpenXR dans ses réglages, puis relancez le jeu.
 
-**Sur Quest 2 ou Quest 3.** Le casque doit être en mode développeur. Les deux premières étapes ne se font qu'une fois.
+**Sur Quest 2 ou Quest 3.** Le casque doit être en mode développeur, et il faut un ordinateur. Les trois premières étapes ne se font qu'une fois.
 
 1. Créez un compte développeur Meta et faites-le vérifier ([marche à suivre de Meta, en anglais](https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/)). Il faut avoir au moins 18 ans.
 2. Dans l'application Meta Horizon du téléphone, ouvrez les paramètres de votre casque et activez le mode développeur.
-3. Branchez le casque au PC avec un câble USB. Dans le casque, autorisez le débogage USB.
-4. Si une ancienne version du jeu est déjà installée, retirez-la du casque. **Vos records et vos réglages sont alors effacés.**
-5. Installez `BaladeFeerique_Quest.apk` avec [SideQuest](https://sidequestvr.com). Le jeu se trouve ensuite dans la bibliothèque du casque, dans « Sources inconnues ».
+3. Sur l'ordinateur, ouvrez la [page d'installation de SideQuest](https://sidequestvr.com/setup-howto) (en anglais) et installez l'application pour ordinateur (« SideQuest desktop app », aussi appelée « Advanced Installer »).
+4. Ouvrez SideQuest et branchez le casque avec un câble USB. Dans le casque, autorisez le débogage USB. Les boutons à utiliser sont en haut de la fenêtre de SideQuest : leur nom s'affiche quand on passe la souris dessus.
+5. Si une ancienne version du jeu est déjà installée, retirez-la : bouton « Currently installed apps », roue dentée du jeu, puis « Uninstall App ». **Vos records et vos réglages sont alors effacés.**
+6. Cliquez sur le bouton « Install APK file from folder on computer » et choisissez `BaladeFeerique_Quest.apk`. Le jeu se trouve ensuite dans la bibliothèque du casque, dans « Sources inconnues ».
 
 ## Commandes
 
