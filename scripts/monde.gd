@@ -80,8 +80,9 @@ func embrun(m: Marker3D) -> void:
 	var pm: ParticleProcessMaterial = p.process_material; pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(t * 0.8, 0.2, t * 0.6); pm.gravity = Vector3(0, -0.25, 0); pm.spread = 45.0; pm.damping_min = 0.1; pm.damping_max = 0.4
 	(p.draw_pass_1 as QuadMesh).material = matiere_brume(m.global_position.y - 0.3, 0.9 if mobile else 0.60); add_child(p)
 
+var fige := false   # pause ou chargement : l'eau attend avec le bateau
 func _process(dt: float) -> void:
-	temps += dt
+	if not fige: temps += clampf(dt, 0.0005, 0.04)   # le meme pas que le bateau, dans main.gd
 	RenderingServer.global_shader_parameter_set("temps_eau", temps)
 	var c := get_viewport().get_camera_3d()
 	if c and lointain: lointain.global_position = Vector3(c.global_position.x, R.eau_y(clampf(-c.global_position.z, 0, R.longueur)), c.global_position.z)
@@ -97,7 +98,7 @@ func plonger(oui: bool) -> void:
 ## niveau 2 = Quest 3, 1 = Quest 2, 0 = secours (applique tout seul si l'image ne suit pas).
 static var niveau := 1
 const PORTEES := {"Herbe": [16.0, 24.0, 34.0], "Fleurs": [18.0, 26.0, 36.0], "Rochers": [55.0, 80.0, 110.0], "Cristaux": [70.0, 90.0, 130.0], "Champignons": [70.0, 90.0, 120.0], "Lanternes": [90.0, 120.0, 160.0], "Lianes": [60.0, 80.0, 110.0], "Orgues": [70.0, 100.0, 140.0], "Glacons": [50.0, 70.0, 100.0], "Gemmes": [110.0, 150.0, 200.0]}
-const PRES := [26.0, 42.0, 60.0]
+const PRES := [26.0, 62.0, 85.0]
 func alleger(decor: Node) -> void:
 	for n in decor.get_children():
 		if not n is GeometryInstance3D: continue

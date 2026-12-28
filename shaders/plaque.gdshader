@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
+render_mode unshaded, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled, cull_disabled;
 uniform vec2 taille=vec2(1.0,0.5);
 uniform vec4 fond : source_color = vec4(0.09,0.09,0.22,0.8);
 uniform vec3 lisere_a : source_color = vec3(1.0,0.80,0.48);

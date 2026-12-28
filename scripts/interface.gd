@@ -3,6 +3,7 @@ class_name Panneau extends Node3D
 signal choisi(id: String)
 var boutons: Array = []   # {id, noeud, mat, taille, texte}
 var survol := -1
+var vus := [-1, -1]     # bouton vise par chaque main
 var actif := true
 var lasers: Array = []
 var ouverture := 0.0
@@ -18,7 +19,7 @@ func _ready() -> void:
 
 static func texte(t: String, taille: float, couleur := Color(1, 0.98, 0.93), largeur := 0.0, contour := 10) -> Label3D:
 	var l := Label3D.new(); l.text = t; l.font_size = 64; l.pixel_size = taille / 64.0; l.modulate = couleur; l.outline_size = contour; l.outline_modulate = Color(0.06, 0.05, 0.16, 0.85)
-	l.render_priority = 22; l.outline_render_priority = 21; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.shaded = false; l.double_sided = false
+	l.render_priority = 22; l.outline_render_priority = 21; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; l.shaded = false; l.double_sided = false; l.no_depth_test = true   # lisible meme contre une paroi
 	if largeur > 0.0: l.width = largeur / l.pixel_size; l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return l
 
@@ -48,7 +49,7 @@ func renommer(id: String, t: String) -> void:
 
 func actualiser(j: Joueur, dt: float) -> void:
 	ouverture = minf(ouverture + dt * 2.5, 1.0); scale = Vector3.ONE * lerpf(0.88, 1.0, 1.0 - pow(1.0 - ouverture, 3.0))
-	var avant := survol; survol = -1
+	survol = -1
 	for k in ([0, 1] if j.vr else [1]):
 		var r: Array = j.rayon(k); var o: Vector3 = r[0]; var d: Vector3 = r[1]; var tmin := 6.0; var touche := -1
 		for i in boutons.size():
@@ -62,11 +63,12 @@ func actualiser(j: Joueur, dt: float) -> void:
 			var cyl: MeshInstance3D = lasers[k][0]; var bille: MeshInstance3D = lasers[k][1]; var lon := tmin if touche >= 0 else 1.6
 			cyl.visible = true; bille.visible = touche >= 0
 			var y := d; var xx := y.cross(Vector3.UP).normalized(); cyl.global_transform = Transform3D(Basis(xx, y * lon, xx.cross(y)), o + d * lon * 0.5); bille.global_position = o + d * tmin
+		var avant: int = vus[k]; vus[k] = touche
 		if touche >= 0:
 			survol = touche
 			if touche != avant: j.vibrer(k, 0.25, 0.03)
 			if actif and ouverture > 0.8 and j.presse("choisir_g" if k == 0 else "choisir_d"):
 				j.vibrer(k, 0.6, 0.06); choisi.emit(boutons[touche].id); return
 	for i in boutons.size():
-		var b: Dictionary = boutons[i]; b.e = move_toward(b.e, 1.0 if i == survol else 0.0, dt * 6.0)
+		var b: Dictionary = boutons[i]; b.e = move_toward(b.e, 1.0 if i in vus else 0.0, dt * 6.0)
 		(b.mat as ShaderMaterial).set_shader_parameter("survol", b.e); (b.noeud as Node3D).scale = Vector3.ONE * (1.0 + 0.05 * b.e)

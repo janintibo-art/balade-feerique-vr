@@ -70,9 +70,11 @@ func demarrer_vr() -> bool:
 
 # --- le casque est souvent pose sur la table au lancement : la vue attend la tete, puis se recentre d'elle-meme
 func _demande() -> void: recentre_a_faire = 2; recentre_doux = false
-func _couvert() -> void: casque.emit(false)
-func _retire() -> void: _depose = true; casque.emit(false)
+var couvert := false   # personne ne regarde : casque retire, ou menu du systeme par-dessus le jeu
+func _couvert() -> void: couvert = true; casque.emit(false)
+func _retire() -> void: _depose = true; couvert = true; casque.emit(false)
 func _remis() -> void:
+	couvert = false
 	if _depose: _depose = false; recentre_doux = recentre_a_faire == 0; recentre_a_faire = 30
 	casque.emit(true)
 var _la := true
@@ -94,11 +96,13 @@ func _veiller(dt: float) -> void:
 	_tete = _tete.lerp(p, 1.0 - exp(-dt / 0.5)); _calme = _calme + dt if p.distance_to(_tete) < 0.12 else 0.0
 	if recentre_a_faire > 0:
 		if recentre_a_faire > 1 or not recentre_doux or _calme > 0.4: recentre_a_faire -= 1   # le temps d'ajuster le casque
-		if recentre_a_faire == 0 and not (recentre_doux and Vector2(p.x, p.z).length() < 0.25 and absf(p.y) < 0.20 and absf((decal.basis * cam.transform.basis).get_euler().y) < 0.6): recentrer()
+		if recentre_a_faire == 0:
+			if recentre_doux and Vector2(p.x, p.z).length() < 0.25 and absf(p.y) < 0.20 and absf((decal.basis * cam.transform.basis).get_euler().y) < 0.6: recentree.emit()   # la vue est bonne : seul le panneau de pause revient devant
+			else: recentrer()
 		return
 	# la tete s'est installee ailleurs (casque mis apres le lancement, joueur qui s'assoit) : la vue l'y rejoint
 	var loin := Vector2(_tete.x, _tete.z).length(); var haut := absf(_tete.y)
-	if veille == Veille.MENU and _calme > 0.8 and (loin > 0.50 or haut > 0.28): recentrer(); fondu = 1.0
+	if veille == Veille.MENU and _calme > 0.8 and (loin > 0.50 or haut > 0.28): recentrer()
 	elif veille == Veille.JEU:
 		var debut := _depuis < 25.0   # on s'installe ; ensuite, se pencher vers l'eau ne deplace plus rien
 		if _calme > (0.8 if debut else 4.0) and (loin > (0.45 if debut else 1.1) or haut > (0.25 if debut else 0.60)): decal.origin -= _tete; _tete = Vector3.ZERO; _calme = 0.0; fondu = 1.0
@@ -116,7 +120,7 @@ func recentrer(garder_cap := false) -> void:
 	else:
 		var b := Basis(Vector3.UP, -cam.transform.basis.get_euler().y)
 		if garder_cap and _calibre and absf(wrapf(b.get_euler().y - decal.basis.get_euler().y, -PI, PI)) < 1.05: b = decal.basis
-		_calibre = true; decal = Transform3D(b, -(b * cam.position)); _tete = Vector3.ZERO; _calme = 0.0; _depuis = 0.0; recentre_a_faire = 0
+		_calibre = true; fondu = 1.0; decal = Transform3D(b, -(b * cam.position)); _tete = Vector3.ZERO; _calme = 0.0; _depuis = 0.0; recentre_a_faire = 0
 	placer(base); recentree.emit()
 
 func placer(t: Transform3D) -> void:
@@ -129,8 +133,9 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		cap = wrapf(cap - e.relative.x * 0.0028, -PI, PI); tangage = clampf(tangage - e.relative.y * 0.0028, -1.4, 1.4)
 
+var _clic := 0.0   # depuis quand le stick droit est enfonce : un appui involontaire ne doit pas faire tourner la vue
 func _process(dt: float) -> void:
-	if vr: _veiller(dt)
+	if vr: _veiller(dt); _clic = _clic + dt if manettes[1].is_button_pressed("primary_click") else 0.0
 	fondu = move_toward(fondu, fondu_cible, dt * 2.2)
 	voile_m.set_shader_parameter("fondu", smoothstep(0.0, 1.0, fondu))
 	var tu := tunnel if vr and tunnel_actif else 0.0; voile_m.set_shader_parameter("tunnel", tu); voile.visible = fondu > 0.002 or tu > 0.01
@@ -144,7 +149,7 @@ func _etat(n: String) -> bool:
 			"choisir_g": return manettes[0].get_float("trigger") > 0.6
 			"choisir_d": return manettes[1].get_float("trigger") > 0.6
 			"menu": return manettes[0].is_button_pressed("menu_button") or manettes[0].is_button_pressed("by_button")
-			"recentrer": return manettes[1].is_button_pressed("primary_click") or manettes[0].is_button_pressed("primary_click")
+			"recentrer": return _clic > 0.6
 			"ax": return manettes[1].is_button_pressed("ax_button")
 			"by": return manettes[1].is_button_pressed("by_button")
 		return false

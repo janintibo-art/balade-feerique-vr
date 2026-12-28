@@ -14,6 +14,7 @@ var cd := 1.0           # canoe au clavier : cote de la pagaie, change tous les 
 var coups := 0
 var th_avant := 0.0
 var repos := false
+var porte := false      # stick gauche franchement pousse : le joueur se laisse porter
 const LEVIER := {"kayak": 1.9, "canoe": 2.4, "rafting": 1.1}   # virage des vrais gestes
 static func gestes_levier(b: Embarcation) -> float: return 1.8 if b.extreme and b.genre == "canoe" else float(LEVIER[b.genre])
 const TOLET := Vector3(0.98, 0.645, -0.42)
@@ -39,8 +40,8 @@ func eclabousser(k: int, ou: Vector3) -> void:
 ## Rend les pales dans le repere du bateau (cap seul).
 func actualiser(dt: float) -> Array:
 	# en VR, pousser le stick gauche laisse les gestes se faire tout seuls (balade sans effort)
-	repos = joueur.vr and (joueur.stick(0).length() > 0.1 or ampli > 0.02)
-	bateau.gouverne = joueur.stick(0).x if repos or not joueur.vr else 0.0
+	porte = joueur.vr and joueur.stick(0).length() > (0.35 if porte else 0.55); repos = porte or (joueur.vr and ampli > 0.02)
+	bateau.gouverne = joueur.stick(0).x if porte or not joueur.vr else 0.0
 	bateau.levier = gestes_levier(bateau) if joueur.vr and not repos else 1.0
 	var h: Array = _mains_vr() if joueur.vr and not repos else _mains_pc(dt)
 	match genre:
@@ -102,7 +103,7 @@ func _raft(h: Array) -> Array:
 
 # ------------------------------------------------------------------ gestes simules au clavier
 func _mains_pc(dt: float) -> Array:
-	var v := joueur.stick(0)
+	var v := joueur.stick(0) if porte or not joueur.vr else Vector2.ZERO
 	var actif := v.length() > 0.1
 	ampli = move_toward(ampli, 1.0 if actif else 0.0, dt * 2.6)
 	cote_pc = move_toward(cote_pc, v.x, dt * 3.5)

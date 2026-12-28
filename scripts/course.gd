@@ -23,8 +23,10 @@ func preparer(riv: Riviere, g: String, c: Color) -> void:
 	if g == "canyoning": _portes_canyon()
 	else: _portes_bateau()
 	portes.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.s < b.s)
+	var places: Dictionary = R.cfg.get("portes", {})   # porte n : ecart choisi a la main
+	for k: String in places: portes[int(k)].e = float(places[k])
 	for p in portes: _fabriquer(p)
-	cadran = Panneau.texte("", 0.092 if g != "canyoning" else 0.060, Color(1, 0.97, 0.88), 0.0, 26); add_child(cadran); _ecrire()
+	cadran = Panneau.texte("", 0.092 if g != "canyoning" else 0.060, Color(1, 0.97, 0.88), 0.0, 26); cadran.no_depth_test = g == "canyoning"; add_child(cadran); _ecrire()
 
 func _poser(s: float, e: float, y: float, r: float) -> void: portes.append({"s": s, "e": e, "y": y, "r": r, "etat": 0, "t": 0.0})
 
@@ -110,4 +112,5 @@ func _ecrire() -> void: cadran.text = "%s    portes %d/%d" % [temps(chrono), pas
 ## 0 = or, 1 = argent, 2 = bronze.
 static func medaille(cle: String, t: float) -> int:
 	var m: Array = Biomes.tous()[cle].get("medailles", [0.0, 0.0]); return 0 if t <= m[0] else (1 if t <= m[1] else 2)
-static func temps(t: float) -> String: return "%d:%04.1f" % [int(t / 60.0), fmod(t, 60.0)]
+static func temps(t: float) -> String:
+	var d := int(round(t * 10.0)); return "%d:%02d.%d" % [d / 600, d / 10 % 60, d % 10]

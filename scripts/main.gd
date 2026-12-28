@@ -24,6 +24,7 @@ var a_bord := Transform3D.IDENTITY   # place du panneau d'arrivee par rapport au
 var reglages := {"tunnel": true, "aide": true, "extreme": false}
 var records := {}            # parcours -> meilleur temps, penalites comprises
 var auto := Vector2.ZERO       # pilotage automatique (captures et essais)
+var absent := false            # casque retire, ou fenetre quittee, pendant un chargement : la partie commencera en pause
 const SAUVEGARDE := "user://reglages.cfg"
 const METAUX := [Color(1.0, 0.80, 0.28), Color(0.84, 0.88, 0.96), Color(0.88, 0.55, 0.32)]
 ## Place du chrono sur l'avant de chaque bateau, dans le repere de la coque.
@@ -79,6 +80,7 @@ func _noir() -> void:
 	while joueur.fondu < 0.999: await get_tree().process_frame
 
 func _nettoyer() -> void:
+	for n in ["rapide", "corde"]: sons.regler(n, 0.0)
 	for n in [bateau, pagayeur, canyon, course, panneau, decor_menu, vie, porte]:
 		if is_instance_valid(n): n.queue_free()
 	bateau = null; pagayeur = null; canyon = null; course = null; panneau = null; embruns = null; decor_menu = null; vie = null; porte = null
@@ -102,6 +104,7 @@ func _charger(cle: String) -> void:
 ## tard ; et une seconde fois a la lueur du lampion s'il voyage avec le bateau, car c'est un autre programme. Les objets viennent peu
 ## a peu devant la camera, pour que le texte d'attente avance au lieu de rester fige. (Sur PC, Godot s'en charge.)
 static var _prets := {}   # parcours deja prepares, et matieres gardees en memoire pour qu'elles le restent
+static var _expliques := {}   # activites dont le mode Extreme a deja donne ses consignes
 func _preparer_effets() -> void:
 	var ici := monde.cle + mode
 	if not Monde.mobile or _prets.has(ici): return
@@ -113,6 +116,7 @@ func _preparer_effets() -> void:
 	for n: Node3D in modeles: add_child(n); n.position = Vector3(0, -400, 0)
 	for p: GPUParticles3D in modeles.slice(0, 2): p.emitting = true
 	vie._gerbe(Vector3(0, -400, 0))
+	if panneau: for l in panneau.lasers: for n in l: n.visible = true
 	var vus := {}; var forces := []; var lampes := find_children("*", "OmniLight3D", true, false).filter(func(l: Node3D) -> bool: return l.is_visible_in_tree())
 	for n: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		if not n.is_visible_in_tree() or n.layers & Joueur.ETAGE_NOIR: continue
@@ -120,13 +124,13 @@ func _preparer_effets() -> void:
 		for q: Array in _sortes(n): if not vus.has(q[0]): vus[q[0]] = true; _prets[q[0]] = q[1]; neuf = true
 		if neuf: forces.append([n, n.extra_cull_margin, n.visibility_range_begin, n.visibility_range_end, n.layers]); n.extra_cull_margin = 16000.0; n.visibility_range_begin = 0.0; n.visibility_range_end = 0.0
 	forces.sort_custom(func(x: Array, y: Array) -> bool: return x[0] is GPUParticles3D and not y[0] is GPUParticles3D)   # les jets d'abord : ils durent peu
-	var passes := 2 if mode == "canoe" else 1; var debut := Time.get_ticks_msec(); var texte := joueur.attente.text
+	var passes := 2 if mode == "canoe" else 1; var debut := Time.get_ticks_msec(); var texte := joueur.attente.text; var manque := joueur.couvert
 	for p in passes:
 		for l in lampes: l.visible = p == 1
 		var i := 0; var lot := 1
 		while i < forces.size():
 			for f in forces.slice(i, i + lot): if is_instance_valid(f[0]): f[0].layers = f[4] | Joueur.ETAGE_NOIR
-			i += lot; var t := Time.get_ticks_msec(); await get_tree().process_frame
+			i += lot; var t := Time.get_ticks_msec(); await get_tree().process_frame; manque = manque or joueur.couvert
 			lot = 1 if Time.get_ticks_msec() - t > 30 else mini(lot * 2, 16)   # vite, si tout est deja pret
 			if Time.get_ticks_msec() - debut > 800: joueur.attente.text = "%s\n%d %%" % [texte, int(100.0 * (float(i) / forces.size() + p) / passes)]
 		for k in 3: await get_tree().process_frame
@@ -137,6 +141,7 @@ func _preparer_effets() -> void:
 	joueur.cam.cull_mask = vue
 	for k in 3: await get_tree().process_frame   # la vraie vue du depart
 	joueur.attente.visible = false; joueur.attente.text = texte
+	if manque: _prets.erase(ici)   # casque retire : rien n'a peut-etre ete dessine, on recommencera la prochaine fois
 
 ## Ce qui oblige la puce graphique a preparer un programme de plus : [cle, matiere a garder].
 static func _sortes(n: GeometryInstance3D) -> Array:
@@ -191,6 +196,11 @@ func _panneau_menu() -> void:
 	var bas := [["tunnel", _txt("tunnel")], ["aide", _txt("aide")], ["recentrer", "Recentrer"], ["quitter", "Quitter"]]
 	for k in 4:
 		var a := deg_to_rad((k - 1.5) * 17.0); panneau.bouton(bas[k][0], bas[k][1], Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, -0.35), Vector3(sin(a) * 2.05, -0.80, -cos(a) * 2.05)), Vector2(0.58, 0.15))
+	var pied := Node3D.new(); pied.position = Vector3(0, -1.03, -1.95); pied.rotation.x = -0.45; panneau.add_child(pied)
+	if not joueur.vr and not Monde.mobile:
+		var fp := Panneau.plaque(Vector2(1.96, 0.115), null, Color(0.10, 0.08, 0.24, 0.94)); (fp.material_override as ShaderMaterial).render_priority = 18; pied.add_child(fp)
+		pied.add_child(Panneau.texte("Aucun casque détecté : lancez Quest Link ou SteamVR, puis relancez le jeu", 0.050, Color(1.0, 0.93, 0.86)))
+	var ve := Panneau.texte("version " + str(ProjectSettings.get_setting("application/config/version", "")), 0.040, Color(1.0, 0.90, 0.82)); ve.position = Vector3(0, -0.10 if pied.get_child_count() > 0 else 0.04, 0); pied.add_child(ve)
 	panneau.choisi.connect(_choix)
 
 func _txt(k: String) -> String:
@@ -198,7 +208,7 @@ func _txt(k: String) -> String:
 	return "Aide au pilotage : " + ("oui" if reglages.aide else "non")
 
 func _lancer(cle: String) -> void:
-	etat = Etat.CHARGE; await _noir(); _nettoyer(); parcours = cle; mode = Biomes.genre(cle); var m := mode; duree = 0.0
+	etat = Etat.CHARGE; absent = false; await _noir(); _nettoyer(); parcours = cle; mode = Biomes.genre(cle); var m := mode; duree = 0.0
 	await _charger(cle)
 	var R := monde.R; var sp := R.longueur - 12.0
 	porte = Formes.porte(5.2 if m != "canyoning" else 4.0, vie_couleur()); add_child(porte); porte.position = Vector3(R.cx(sp), R.eau_y(sp) + 1.6, -sp); porte.rotation.y = atan2(-R.dcx(sp), 1.0)
@@ -219,9 +229,11 @@ func _lancer(cle: String) -> void:
 	var gestes := {
 		"kayak": "Tenez la pagaie à deux mains et plongez les pales de chaque côté\n(ou poussez le stick gauche pour vous laisser porter)", "canoe": "Une main en haut, une main en bas : plongez la pale et tirez l'eau\n(ou poussez le stick gauche pour vous laisser porter)",
 		"rafting": "Une rame dans chaque main : levez les poignées, poussez, recommencez\n(ou poussez le stick gauche pour vous laisser porter)", "canyoning": "Avancez au stick gauche, tournez au stick droit.\nDans les bassins, nagez avec les bras"}
-	var clavier := "Z Q S D ou les flèches pour %s, la souris pour regarder, Échap pour le menu" % ("marcher et nager" if m == "canyoning" else "pagayer")
-	if course: _dire((gestes[m] if joueur.vr else clavier) + "\nPassez dans les portes de lumière : chaque porte manquée coûte 5 secondes", 8.0)
+	var clavier := "Z Q S D ou flèches : %s  ·  souris : regarder  ·  Échap : menu" % ("marcher et nager" if m == "canyoning" else "pagayer")
+	if course:   # la premiere fois, le depart attend que l'on ait lu
+		if not _expliques.has(m): _expliques[m] = true; course.attente = 10.9; _dire((gestes[m] if joueur.vr else clavier) + "\nPassez dans les portes de lumière : chaque porte manquée coûte 5 secondes", 8.0)
 	else: _dire((gestes[m] if joueur.vr else clavier) + "\nSuivez la lumière et éveillez les lotus", 9.0)
+	if absent: _pause()
 
 func vie_couleur() -> Color:
 	if monde and monde.b.has("couleur"): return monde.b.couleur
@@ -244,13 +256,23 @@ func _choix(id: String) -> void:
 		"recommencer": _lancer(parcours)
 		"menu": _menu()
 
-## Casque retire, ou menu du systeme par-dessus le jeu : la partie attend.
+## Casque retire, menu du systeme par-dessus le jeu, ou sans casque fenetre quittee : la partie attend.
 func _casque(porte_: bool) -> void:
+	absent = not porte_ and etat == Etat.CHARGE
 	if not porte_ and etat == Etat.JEU: _pause()
 
+func _notification(q: int) -> void:
+	if joueur == null or joueur.vr or auto != Vector2.ZERO: return
+	if q == NOTIFICATION_APPLICATION_FOCUS_OUT: _casque.call_deferred(false)   # plus tard : pendant une annonce, add_child est refuse
+	elif q == NOTIFICATION_APPLICATION_FOCUS_IN: _casque.call_deferred(true)
+
 func _pause() -> void:
-	etat = Etat.PAUSE; bulle.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_petit_panneau("Pause", "", [["reprendre", "Reprendre la course" if course else "Reprendre la balade"], ["recommencer", "Recommencer"], ["menu", "Changer de parcours" if course else "Changer de balade"], ["recentrer", "Recentrer la vue"], ["tunnel", _txt("tunnel")], ["aide", _txt("aide")]])
+	etat = Etat.PAUSE; bulle.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; sons.regler("corde", 0.0)
+	if canyon: sons.regler("rapide", 0.0)
+	if course: sons.regler("vent", 0.12)
+	var liste := [["reprendre", "Reprendre la course" if course else "Reprendre la balade"], ["recommencer", "Recommencer"], ["menu", "Changer de parcours" if course else "Changer de balade"], ["recentrer", "Recentrer la vue"], ["tunnel", _txt("tunnel")]]
+	if bateau: liste.append(["aide", _txt("aide")])
+	_petit_panneau("Pause", "", liste)
 
 func _petit_panneau(titre: String, sous: String, liste: Array) -> void:
 	panneau = Panneau.new(); add_child(panneau)
@@ -270,7 +292,7 @@ func _placer_panneau() -> void:
 
 func _fermer_pause() -> void:
 	if panneau: panneau.queue_free(); panneau = null
-	etat = Etat.JEU
+	etat = Etat.JEU; bulle.visible = bulle_t > 0.0   # le conseil interrompu revient
 	if not joueur.vr: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _finir() -> void:
@@ -345,18 +367,20 @@ func _dire(t: String, d := 6.5) -> void:
 # ------------------------------------------------------------------ boucle
 func _process(dt0: float) -> void:
 	var dt := clampf(dt0, 0.0005, 0.04)
+	if monde: monde.fige = etat == Etat.CHARGE
 	if etat == Etat.CHARGE or monde == null: return
 	if joueur.presse("recentrer"): joueur.recentrer()
 	if joueur.presse("menu"):
 		if etat == Etat.JEU: _pause()
 		elif etat == Etat.PAUSE: _fermer_pause()
+	monde.fige = etat == Etat.PAUSE
 	if etat == Etat.JEU: duree += dt
 	if etat == Etat.JEU or etat == Etat.FIN:
 		var retenu := false
 		if course and etat == Etat.JEU:
 			retenu = course.actualiser(dt, bateau.pos if bateau else canyon.oeil)
 		if bateau:
-			bateau.avancer(dt, pagayeur.actualiser(dt)); joueur.placer(bateau.yeux())
+			bateau.temps = monde.temps; bateau.avancer(dt, pagayeur.actualiser(dt)); joueur.placer(bateau.yeux())
 			var rel := absf(bateau.rot); joueur.tunnel = lerpf(joueur.tunnel, clampf(rel * 0.9 - 0.12, 0.0, 0.55) + 0.25 * monde.R.remous(-bateau.pos.z) + (0.35 if bateau.en_air and bateau.t_air > 0.12 else 0.0), 1.0 - exp(-4.0 * dt))
 			if embruns: embruns.amount_ratio = 0.0 if bateau.en_air else clampf(monde.R.remous(-bateau.pos.z) * 1.3 - 0.15, 0.0, 1.0)
 			if course: sons.regler("vent", clampf((bateau.vit.length() - 2.5) * 0.045, 0.06, 0.42) + (0.30 if bateau.en_air else 0.0))
@@ -371,9 +395,10 @@ func _process(dt0: float) -> void:
 			if canyon.arrive and etat == Etat.JEU: _finir()
 		if etat == Etat.FIN and panneau: panneau.global_transform = joueur.base * a_bord   # le bateau glisse encore : le panneau reste a bord
 	elif etat == Etat.MENU: joueur.placer(joueur.base)
-	elif etat == Etat.PAUSE: joueur.placer(joueur.base)
+	elif etat == Etat.PAUSE: joueur.placer(joueur.base); joueur.tunnel = lerpf(joueur.tunnel, 0.0, 1.0 - exp(-6.0 * dt))
 	var tete := joueur.cam.global_position
-	if not Monde.mobile: monde.surveiller_pc(dt0, joueur.lire_cadence() if joueur.vr else 60.0)
+	if etat == Etat.PAUSE or joueur.couvert: pass   # rien a mesurer : casque pose, l'image tourne au ralenti
+	elif not Monde.mobile: monde.surveiller_pc(dt0, joueur.lire_cadence() if joueur.vr else 60.0)
 	elif joueur.vr: monde.surveiller(dt0, joueur)
 	if course: course.cadran.visible = etat == Etat.JEU   # rien ne se dessine par-dessus le menu de pause
 	if vie and course: vie.viser = course.prochaine(); vie.apres = course.prochaine(1)
@@ -383,5 +408,9 @@ func _process(dt0: float) -> void:
 	if panneau: panneau.actualiser(joueur, dt)
 	if bulle.visible:
 		bulle_t -= dt; var b := joueur.cam.global_transform; var av := -b.basis.z; av.y = 0.0; av = av.normalized(); var but := tete + av * 2.3 + Vector3(0, 0.42, 0)
-		bulle.global_position = but if bulle.global_position.distance_to(but) > 6.0 else bulle.global_position.lerp(but, 1.0 - exp(-3.5 * dt)); bulle.look_at(bulle.global_position * 2.0 - tete, Vector3.UP); bulle.modulate.a = clampf(bulle_t, 0, 1); bulle.outline_modulate.a = 0.85 * bulle.modulate.a; (bulle_fond.material_override as ShaderMaterial).set_shader_parameter("opacite", bulle.modulate.a)
+		var suit := bulle.global_position + tete - _tete_avant   # le texte voyage avec le joueur ; seul le regard l'entraine en douceur
+		bulle.global_position = suit.lerp(but, 1.0 - exp(-3.5 * dt)) if _bulle_la else but; bulle.look_at(bulle.global_position * 2.0 - tete, Vector3.UP); bulle.modulate.a = clampf(bulle_t, 0, 1); bulle.outline_modulate.a = 0.85 * bulle.modulate.a; (bulle_fond.material_override as ShaderMaterial).set_shader_parameter("opacite", bulle.modulate.a)
 		if bulle_t <= 0.0: bulle.visible = false
+	_bulle_la = bulle.visible; _tete_avant = tete
+var _tete_avant := Vector3.ZERO
+var _bulle_la := false

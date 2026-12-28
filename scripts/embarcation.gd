@@ -31,6 +31,7 @@ var t_arrive := 0.0
 var levier := 1.0   # les vrais gestes, plus courts que ceux du clavier, font tourner davantage
 var fantome := 0.0
 var bloque := 0.0
+var s_bloque := 0.0
 var extreme := false         # grandes vagues et chutes : le bateau peut quitter l'eau
 var en_air := false
 var t_air := 0.0
@@ -119,9 +120,10 @@ func avancer(dt: float, lames: Array) -> void:
 		if fantome <= 0.0 and dist < pr + portee and dist > 0.01 and dd.dot(tg) < pr * 0.6:
 			# toujours du cote ou il y a la place de passer
 			acc -= lat * signf(R.ecart(r.x, r.y)) * poussee * (1.0 - clampf((dist - pr) / portee, 0.0, 1.0))
-	# jamais coince : apres 4 s sans avancer dans le courant, les rochers s'effacent un instant
+	# jamais coince : apres 4 s sans avancer d'un metre, les rochers s'effacent un instant
 	fantome = maxf(fantome - dt, 0.0)
-	bloque = bloque + dt if vit.length() < 0.25 and not arrive and not tenu and s > 4.0 else 0.0
+	if arrive or tenu or s < 4.0 or absf(s - s_bloque) > 1.0: s_bloque = s; bloque = 0.0
+	else: bloque += dt
 	if bloque > 4.0: fantome = 5.0; bloque = 0.0
 	if en_air: acc = Vector3.ZERO; couple = wrapf(cap_riv - cap, -PI, PI) * 0.8 - rot * 1.4   # plus d'appui : le bateau file tout droit
 	if tenu: acc = Vector3.ZERO; vit = Vector3.ZERO; couple = -rot * 2.0
@@ -150,7 +152,7 @@ func avancer(dt: float, lames: Array) -> void:
 	var dl: float = c.dl; var dw: float = c.dw
 	var ya := R.surface(pos.x + av.x * dl, pos.z + av.z * dl, temps); var yr := R.surface(pos.x - av.x * dl, pos.z - av.z * dl, temps)
 	var yd := R.surface(pos.x + dr.x * dw, pos.z + dr.z * dw, temps); var yg := R.surface(pos.x - dr.x * dw, pos.z - dr.z * dw, temps)
-	var cible := (ya + yr + yd + yg) * 0.25 + 0.01
+	var cible := maxf((ya + yr + yd + yg) * 0.25, R.surface(pos.x, pos.z, temps) - 0.10) + 0.01   # au bord d'une chute, l'avant est dans le vide mais les yeux restent hors de l'eau
 	if extreme: _vertical(dt, cible)
 	else:
 		v_y += ((cible - pos.y) * 46.0 - v_y * 9.0) * dt; pos.y += v_y * dt

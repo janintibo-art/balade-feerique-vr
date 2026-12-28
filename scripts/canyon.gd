@@ -67,16 +67,17 @@ func actualiser(dt: float) -> void:
 		E.MARCHE:
 			var st := j.stick(0); var cy := j.cam.global_transform.basis.get_euler().y
 			var dir := Basis(Vector3.UP, cy) * Vector3(st.x, 0, -st.y)
-			var na := nage(); var but := dir * (1.45 if na else 2.1)
+			var na := nage(); var vif: bool = R.cfg.get("extreme", false); var but := dir * ((2.3 if na else 3.2) if vif else (1.45 if na else 2.1))
 			if j.vr and na: but += _brasse(dt)
-			but += tg * (0.25 if na else 0.0)
+			but += tg * ((float(R.cfg.courant) if vif else 0.25) if na else 0.0)
+			if arrive: but = Vector3.ZERO   # la balade est finie : on reste devant le panneau
 			vit = vit.lerp(but, 1.0 - exp(-(2.2 if na else 7.0) * dt))
 			var ox := oeil.x; var oz := oeil.z; oeil.x += vit.x * dt; oeil.z += vit.z * dt; s = -oeil.z
 			# parois et retour en arriere
 			var lim := R.demi_largeur(s) + 0.35; var e := R.ecart(oeil.x, s); var kk := sqrt(1.0 + pow(R.dcx(s), 2.0))
 			# la paroi peut avancer dans l'eau : on garde toujours 60 cm de marge
 			while lim > 0.8 and maxf(R.sol(R.cx(s) + signf(e) * (lim + 0.6) * kk, s), R.sol(R.cx(s - 0.5) + signf(e) * (lim + 0.6) * kk, s - 0.5)) > R.eau_y(s) + 0.75: lim -= 0.25
-			if absf(e) > lim: oeil.x = R.cx(s) + signf(e) * lim * kk
+			if absf(e) > lim: oeil.x = move_toward(oeil.x, R.cx(s) + signf(e) * lim * kk, (vit.length() + 1.0) * dt)   # la paroi avance par crans : on s'en ecarte en douceur
 			if s < s_min: oeil.z = -s_min
 			if idx < R.chutes.size():
 				var c0: float = R.chutes[idx][0]; var d := c0 - s
@@ -85,7 +86,7 @@ func actualiser(dt: float) -> void:
 					match type():
 						"saut": indice.emit("Avancez jusqu'au bord et laissez-vous tomber dans le bassin")
 						"rappel": indice.emit("Rappel : avancez jusqu'à la corde, saisissez-la avec les poignées\npuis descendez main après main (ou gardez la gâchette)" if j.vr else "Rappel : avancez jusqu'à la corde, puis gardez la touche avancer pour descendre")
-						"toboggan": indice.emit("Toboggan ! Avancez et laissez-vous glisser" + ("\nDirigez-vous au stick gauche" if R.cfg.get("extreme", false) else ""))
+						"toboggan": indice.emit("Toboggan ! Avancez et laissez-vous glisser" + (("\nDirigez-vous au stick gauche" if j.vr else "\nDirigez-vous avec Q et D") if vif else ""))
 						"tyrolienne": indice.emit("Tyrolienne : avancez jusqu'au bord et saisissez la poignée" if j.vr else "Tyrolienne : avancez jusqu'au bord pour vous élancer")
 				match type():
 					"saut":
@@ -150,7 +151,9 @@ func actualiser(dt: float) -> void:
 	# rotation par crans au stick droit (VR)
 	if j.vr:
 		var sx := j.stick(1).x
-		if absf(sx) > 0.7 and not _tourne: _tourne = true; cap -= signf(sx) * deg_to_rad(30.0)
+		if absf(sx) > 0.7 and not _tourne:   # on tourne autour de la tete, meme si le joueur s'est ecarte de son point de depart
+			_tourne = true; var t0 := j.cam.global_position; cap -= signf(sx) * deg_to_rad(30.0); j.placer(Transform3D(Basis(Vector3.UP, cap), oeil))
+			if etat == E.MARCHE: var d := t0 - j.cam.global_position; oeil.x += d.x; oeil.z += d.z
 		elif absf(sx) < 0.3: _tourne = false
 	j.tunnel = lerpf(j.tunnel, tunnel, 1.0 - exp(-6.0 * dt))
 	j.placer(Transform3D(Basis(Vector3.UP, cap), oeil))
@@ -162,11 +165,11 @@ func _mloc(k: int) -> Vector3: return j.base.affine_inverse() * j.main_monde(k).
 
 ## Nager avec les bras : pousser l'eau vers l'arriere fait avancer.
 func _brasse(dt: float) -> Vector3:
-	var p := Vector3.ZERO
+	var p := Vector3.ZERO; var av := -j.cam.global_transform.basis.z; av.y = 0.0
 	for k in 2:
 		var m := _mloc(k); var v: Vector3 = (m - main_avant[k]) / maxf(dt, 0.001); main_avant[k] = m
 		if (j.base * m).y < R.eau_y(-oeil.z) + 0.08 and v.length() > 0.5 and v.length() < 9.0:
-			var w := j.base.basis * Vector3(v.x, 0, v.z); p -= w * 1.5; j.vibrer(k, 0.10, 0.02)
+			var w := j.base.basis * Vector3(v.x, 0, v.z); p -= w * (0.2 if w.dot(av) > 0.0 else 1.5); j.vibrer(k, 0.10, 0.02)   # ramener les bras devant soi ne fait pas reculer
 	return p.limit_length(3.2)
 
 func _poser_mains() -> void:
