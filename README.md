@@ -88,20 +88,22 @@ Les quatre balades et les quatre parcours extrêmes se jouent du début à la fi
 
 Sur Quest, la lumière est calculée plus simplement et la végétation est moins dense. Si le casque peine, le jeu retire tout seul du feuillage lointain.
 
-## Fabriquer le jeu soi-même
+## Crédits
 
-Il faut [Godot 4.7.2](https://godotengine.org). Ouvrez `project.godot` et lancez la scène principale.
+Un jeu de janintibo-art. Il est fait avec [Godot Engine](https://godotengine.org/license), un moteur libre distribué sous licence MIT ([texte de cette licence](docs/licence_godot.txt)). Les licences de tous les logiciels libres utilisés sont dans [licences.txt](docs/licences.txt).
 
-À chaque changement sur `main`, GitHub fabrique le `.exe` et l'`.apk`, ouvre le jeu et ses huit parcours sous Windows, vérifie l'APK, puis met les deux fichiers sur la page des versions (`.github/workflows/fabrication.yml`).
+## Pour les développeurs
 
-Pour garder la même signature d'une version Quest à l'autre, ajoutez au dépôt les secrets `BALADE_KEYSTORE_BASE64` et `BALADE_KEYSTORE_PASSWORD` (alias de la clé : `balade`).
+Avec [Godot 4.7.2](https://godotengine.org), ouvrez `project.godot` et lancez la scène principale.
+
+**Fabriquer les deux fichiers.** Le plus simple est de copier le dépôt sur votre compte GitHub (bouton Fork), d'y activer Actions, puis de lancer « Fabrication du jeu ». Sur votre ordinateur, le `.exe` demande les modèles d'exportation de Godot. L'`.apk` demande aussi le JDK 17, le SDK Android et le plugin godot_openxr_vendors 5.1.0 : voir `.github/scripts`. Il s'installe sans SideQuest avec `adb install BaladeFeerique_Quest.apk`.
+
+**Publier.** À chaque changement du jeu sur `main`, GitHub fabrique les deux fichiers, fait les essais décrits plus haut, puis publie une version en une dizaine de minutes (`.github/workflows/fabrication.yml`). Le début du numéro (0.2) est écrit dans `project.godot`.
+
+**Garder la même signature** d'une version Quest à l'autre, et donc les records des joueurs : sur GitHub, ouvrez Settings > Secrets and variables > Actions, puis créez deux secrets, `BALADE_KEYSTORE_BASE64` (la clé, encodée en base64) et `BALADE_KEYSTORE_PASSWORD` (son mot de passe). L'alias de la clé est `balade`. Ne mettez jamais la clé dans les fichiers du dépôt.
 
 - `scripts/` : la rivière, les paysages (`biomes.gd` et `extremes.gd`), les bateaux, le canyoning, les courses, le menu.
 - `shaders/` : eau, ciel, feuillage. Les fichiers en `_q` sont les versions Quest.
-- `mondes/` : les paysages déjà générés. Après un changement dans la génération : `bash tools/tout.sh cuire kayak canoe rafting canyoning` (et les mêmes noms suivis de `_x` pour le mode Extrême).
+- `mondes/` : les paysages déjà générés. Après un changement dans la génération : `GODOT=/chemin/vers/godot bash tools/tout.sh cuire kayak canoe rafting canyoning` (et les mêmes noms suivis de `_x` pour le mode Extrême).
 - `assets/` : textures, musiques et sons, tous fabriqués par des programmes pour ce jeu.
-- `tools/` : photos, essais de physique, casque et manettes simulés.
-
-## Crédits
-
-Un jeu de janintibo-art. Il est fait avec [Godot Engine](https://godotengine.org/license), un moteur libre distribué sous licence MIT ([texte de cette licence](docs/licence_godot.txt)).
+- `tools/` : photos, essais de physique, casque et manettes simulés. `bash tools/tout.sh` en donne la liste.
