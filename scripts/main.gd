@@ -289,6 +289,7 @@ func _petit_panneau(titre: String, sous: String, liste: Array) -> void:
 ## Le petit panneau se place devant le regard ; dans l'eau jusqu'au cou, il remonte pour ne pas tremper.
 func _placer_panneau() -> void:
 	if panneau == null or not panneau.has_meta("haut") or monde == null: return
+	if not joueur.vr: joueur.tangage = 0.0; joueur.placer(joueur.base)   # a l'ecran, qui regardait l'eau ou le ciel ne verrait pas le panneau
 	var h: float = panneau.get_meta("haut"); var o := joueur.cam.global_position; o.y += clampf(monde.R.eau_y(-o.z) + 0.08 + h * 0.5 - o.y, 0.0, 0.6)
 	panneau.global_transform = Transform3D(Basis(Vector3.UP, joueur.cam.global_transform.basis.get_euler().y), o); a_bord = joueur.base.affine_inverse() * panneau.global_transform
 
