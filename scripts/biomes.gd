@@ -54,7 +54,7 @@ static func balades() -> Dictionary:
 	},
 	"canyoning": {
 		"titre": "Canyoning", "lieu": "Le canyon d'émeraude", "ambiance": "Bassins turquoise, toboggans, rappels et cristaux",
-		"graine": 51, "longueur": 420.0, "phases": [0.8, 0.1], "largeur": 5.2, "profondeur": 3.0, "gue": 0.55, "courant": 0.6, "pente": 0.0, "meandre": 0.55,
+		"graine": 51, "longueur": 420.0, "phases": [0.8, 0.1], "largeur": 5.2, "profondeur": 3.0, "gue": 0.55, "courant": 0.6, "pente": 0.0, "houle": 0.06, "meandre": 0.55,
 		"relief": 90.0, "falaise": 34.0,
 		"gorges": [[25, 400, 1.0]], "rapides": [],
 		"chutes": [[62, 5.0, 1.6], [118, 11.0, 2.2], [176, 7.0, 24.0], [246, 7.0, 1.6], [306, 14.0, 2.4]],

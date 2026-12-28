@@ -67,7 +67,7 @@ static func tous() -> Dictionary:
 	},
 	"canyoning_x": {
 		"genre": "canyoning", "extreme": true, "titre": "Canyoning", "lieu": "Le gouffre aux cristaux", "ambiance": "Rappel géant, tyrolienne et bassins de lumière",
-		"graine": 105, "longueur": 640.0, "phases": [1.6, 0.4], "largeur": 5.4, "profondeur": 3.2, "gue": 0.55, "courant": 0.8, "pente": 0.0, "meandre": 0.45,
+		"graine": 105, "longueur": 640.0, "phases": [1.6, 0.4], "largeur": 5.4, "profondeur": 3.2, "gue": 0.55, "courant": 0.8, "pente": 0.0, "houle": 0.06, "meandre": 0.45,
 		"relief": 120.0, "falaise": 58.0,
 		"gorges": [[18, 625, 1.0]], "rapides": [],
 		"chutes": [[58, 8.0, 1.8], [112, 15.0, 50.0], [218, 24.0, 2.6], [292, 20.0, 2.6], [442, 14.0, 2.4], [504, 13.0, 44.0]],
