@@ -166,6 +166,9 @@ func avancer(dt: float, lames: Array) -> void:
 		var vn := vit.dot(lat) * signf(e); var serre := clampf((absf(e) - lim) / dt - maxf(vn, 0.0), 0.0, 3.0)   # la rive se resserre : la vitesse suit
 		vit -= lat * signf(e) * (maxf(vn, 0.0) * 1.25 + serre)
 		if vn > 0.5: choc.emit(clampf(vn / 2.5, 0.15, 1.0))
+	# le nez non plus n'entre pas dans la rive : il tourne, sans a-coup, pour glisser le long ; vers le large, le bateau tourne librement
+	var vers := avant().dot(lat) * signf(e); var libre := clampf((bord(s + float(c.dl), signf(e)) + 0.20 - absf(e)) / float(c.dl), 0.06, 1.0)
+	if vers > libre and avant().dot(tg) > 0.0: rot = lerpf(rot, signf(e) * minf((vers - libre) * 9.0, 1.4), 1.0 - exp(-14.0 * dt))
 	for r in ([] if fantome > 0.0 else R.rochers):
 		var d := Vector2(pos.x - r.x, pos.z + r.y); var mini_ := float(r.z) * 1.05 + float(c.rayon)
 		if d.length() < mini_ and d.length() > 0.001:
