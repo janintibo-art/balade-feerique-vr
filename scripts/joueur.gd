@@ -128,8 +128,10 @@ func placer(t: Transform3D) -> void:
 	global_transform = base * (decal if vr else Transform3D.IDENTITY)
 	if not vr: cam.transform = Transform3D(Basis.from_euler(Vector3(tangage, cap, 0)), Vector3.ZERO)
 
+var _clique := false   # un clic plus court qu'une image (pave tactile, PC lent) echappe a is_mouse_button_pressed
 func _input(e: InputEvent) -> void:
 	if vr: return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed: _clique = true
 	if e is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		cap = wrapf(cap - e.relative.x * 0.0028, -PI, PI); tangage = clampf(tangage - e.relative.y * 0.0028, -1.4, 1.4)
 
@@ -143,6 +145,7 @@ func _process(dt: float) -> void:
 	_presse.clear()
 	for n in ["choisir_g", "choisir_d", "menu", "recentrer", "ax", "by"]:
 		var v := _etat(n); _presse[n] = v and not _avant.get(n, false); _avant[n] = v
+	_clique = false
 
 func _etat(n: String) -> bool:
 	if vr:
@@ -155,7 +158,7 @@ func _etat(n: String) -> bool:
 			"by": return manettes[1].is_button_pressed("by_button")
 		return false
 	match n:
-		"choisir_d": return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		"choisir_d": return _clique or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		"menu": return Input.is_physical_key_pressed(KEY_ESCAPE)
 		"recentrer": return Input.is_physical_key_pressed(KEY_R)
 	return false
