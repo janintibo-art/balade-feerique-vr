@@ -10,14 +10,16 @@ void vertex(){
 	VERTEX=(inverse(MODEL_MATRIX)*vec4(w,1.0)).xyz;
 }
 void fragment(){
+	// une aiguille de glace plus mince qu'un point d'image : au bord, sa couleur est prolongee hors du triangle, negative ou enorme, et le reflet de l'eau l'etalait en points noirs
+	vec4 k=clamp(COLOR,0.0,1.0);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-	vec3 c=mix(t,t*t,0.45)*COLOR.rgb*1.15;
+	vec3 c=mix(t,t*t,0.45)*k.rgb*1.15;
 #else
-	vec3 c=t*t*COLOR.rgb;
+	vec3 c=t*t*k.rgb;
 #endif
 	if(!FRONT_FACING) NORMAL=-NORMAL;
-	float r=pow(1.0-abs(dot(NORMAL,VIEW)),2.0);
+	float r=1.0-min(abs(dot(NORMAL,VIEW)),1.0); r*=r;
 	ALBEDO=c*0.55;
-	EMISSION=c*(COLOR.a*force*(0.8+0.2*sin(TIME*1.3+ph))+r*0.35);
+	EMISSION=c*(k.a*force*(0.8+0.2*sin(TIME*1.3+ph))+r*0.35);
 	ROUGHNESS=0.35;
 }
