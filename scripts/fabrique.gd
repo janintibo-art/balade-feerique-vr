@@ -370,21 +370,45 @@ func tapis() -> void:
 			multi(f, Tf, Cf, "Fleurs%d_%d" % [ch, int(cote)], m_feuil, 0, 48, false)
 		s0 += 20.0; ch += 1
 
-func bande(pts: Array, lat: Vector3, w0: float, w1: float, nom: String, fondu := false, matiere: Material = null) -> void:
-	var g := Geo.new(); var d := 0.0
+func bande(pts: Array, lat: Vector3, w0: float, w1: float, nom: String, fondu := false, matiere: Material = null, greve := 0.0) -> void:
+	var g := Geo.new(); var d := 0.0; var nu := 9 if greve != 0.0 else 5   # greve : cote de la riviere ou la nappe se pose sur la terre ferme (canyons)
 	for j in pts.size():
 		if j > 0: d += pts[j].distance_to(pts[j - 1])
 		var w := lerpf(w0, w1, float(j) / (pts.size() - 1))
 		var al := 1.0 - (smoothstep(0.35, 1.0, float(j) / (pts.size() - 1)) if fondu else 0.0)
 		var nor: Vector3 = lat.cross(pts[mini(j + 1, pts.size() - 1)] - pts[maxi(j - 1, 0)]).normalized()
-		for i in 5:
-			var u := i / 4.0
+		for i in nu:
+			var u := i / float(nu - 1)
 			g.p(pts[j] + lat * (u - 0.5) * w + nor * 0.35 * sin(u * PI), nor, Vector2(u, d), Color(1, 1, 1, al))
-	for j in pts.size() - 1:
-		for i in 4:
-			var a := j * 5 + i
-			g.quad(a, a + 5, a + 6, a + 1)
+	if greve != 0.0: ruisseler(g, nu, greve)
+	for j in g.v.size() / nu - 1:
+		for i in nu - 1:
+			var a := j * nu + i
+			g.quad(a, a + nu, a + nu + 1, a + 1)
 	var mi := MeshInstance3D.new(); mi.mesh = g.maillage(matiere if matiere else m_casc); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ajoute(mi, nom)
+
+## En canyon la chute se pose sur la greve, a cote du marcheur : sa nappe epouse la roche dessinee, puis l'eau ruisselle en eventail jusqu'a la riviere.
+func ruisseler(g: Geo, nu: int, cote: float) -> void:
+	for a in range(g.v.size() - 15 * nu, g.v.size()):   # les quinze rangs qui tombent (voir jaillir) passent devant les saillies
+		var m := paroi(coupe(-g.v[a].z, cote), g.v[a].y)
+		if m != Vector3.INF and (m.x - g.v[a].x) * cote < 0.06: g.v[a].x = m.x - cote * 0.06
+	var pied := g.v.size() - nu; var mz := g.v[pied + nu / 2].z
+	for i in nu: g.v[pied + i].y = relief(g.v[pied + i], cote) + 0.06
+	for j in range(1, 9):
+		for i in nu:
+			var p := g.v[pied + i]; var f := j / 8.0; var q := p; q.z += (p.z - mz) * 0.25 * f; q.x = lerpf(p.x, pt(-q.z, cote, -0.45).x, f); q.y = relief(q, cote) + 0.06
+			g.p(q, Vector3.UP, g.u[g.u.size() - nu] + Vector2(0, q.distance_to(g.v[g.v.size() - nu]) * 2.2), Color(1, 1, 1, 1.0 - smoothstep(0.55, 1.0, f)))
+	for a in range(pied, g.v.size() - nu):   # entre deux points de la nappe le sol peut depasser : elle se souleve juste ce qu'il faut
+		for k in 25 if (a - pied) % nu < nu - 1 else 0:
+			var u := (k / 5) * 0.25; var w := (k % 5) * 0.25; var q := g.v[a] * (1.0 - maxf(u, w)) + g.v[a + nu + 1] * minf(u, w) + (g.v[a + nu] if u > w else g.v[a + 1]) * absf(u - w)
+			var manque := relief(q, cote) + 0.04 - q.y
+			if manque > 0.0: for c: int in [a, a + nu, a + nu + 1, a + 1]: g.v[c].y += manque
+
+## Hauteur du terrain dessine sous un point de la berge (la paroi met parfois le pied dans l'eau) ; au large, celle de l'eau.
+func relief(q: Vector3, cote: float) -> float:
+	var s := -q.z; var c := coupe(s, cote); var y := R.eau_y(s); c.insert(0, pt(s, cote, -0.25 * R.demi_largeur(s)))
+	for k in c.size() - 1: if (q.x - c[k].x) * cote >= 0.0 and (q.x - c[k + 1].x) * cote < 0.0: y = maxf(y, lerpf(c[k].y, c[k + 1].y, (q.x - c[k].x) / (c[k + 1].x - c[k].x)))
+	return y
 
 func embrun(p: Vector3, taille: float) -> void:
 	var m := Marker3D.new(); m.position = p; m.set_meta("taille", taille); ajoute(m, "Embrun"); m.add_to_group("embrun", true)
@@ -428,7 +452,7 @@ func cascades() -> void:
 			pts.append(q); t -= 0.8
 		if not feu: pts = jaillir(pts, s, cote)
 		if feu: for q in range(0, pts.size(), 3): eclairer(pts[q] + Vector3.UP * 1.5, Vector3(2.6, 0.75, 0.16), 9.0)
-		bande(pts, tg * cote, l * (0.45 if feu else 0.75), l * (0.8 if feu else 1.0), ("Lave%d" if feu else "Cascade%d") % n, false, m_lave if feu else m_casc); n += 1
+		bande(pts, tg * cote, l * (0.45 if feu else 0.75), l * (0.8 if feu else 1.0), ("Lave%d" if feu else "Cascade%d") % n, false, m_lave if feu else m_casc, cote if b.has("activites") and not feu else 0.0); n += 1
 		var bas: Vector3 = pts[-1] - tg.cross(Vector3.UP).normalized() * cote * (0.0 if feu else 0.8); bas.y = maxf(R.sol(bas.x, s), R.eau_y(s)) + 0.3; embrun(bas, 2.6)
 	for c in R.chutes:
 		if c[2] < 6.0:
