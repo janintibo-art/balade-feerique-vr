@@ -1,6 +1,6 @@
 # Balade féerique VR
 
-Kayak, canoë, rafting et canyoning en réalité virtuelle, dans des paysages de conte. Le menu propose deux façons de jouer :
+Kayak, canoë, rafting et canyoning en réalité virtuelle, dans des paysages de conte. Le jeu est en français. Le menu propose deux façons de jouer :
 
 - **Balade** : on pagaie, on regarde, on éveille les lotus en passant près d'eux. Aucun chrono.
 - **Extrême** : quatre autres paysages, un courant rapide, de grandes chutes, des portes de lumière et un chrono.
@@ -15,6 +15,8 @@ Kayak, canoë, rafting et canyoning en réalité virtuelle, dans des paysages de
 | Meta Quest 2 et Quest 3 | [BaladeFeerique_Quest.apk](https://github.com/janintibo-art/balade-feerique-vr/releases/latest/download/BaladeFeerique_Quest.apk) |
 
 Toutes les versions sont sur la [page des versions](https://github.com/janintibo-art/balade-feerique-vr/releases).
+
+**Quel PC ?** Le jeu a été mis au point avec une GeForce RTX 4070. Avec une carte graphique moins puissante, il baisse de lui-même la finesse de l'image pour rester fluide. Le minimum n'est pas encore connu.
 
 ## Les balades
 
@@ -36,7 +38,7 @@ Toutes les versions sont sur la [page des versions](https://github.com/janintibo
 | **Rafting : le canyon des géants.** Falaises rouges, vagues immenses et arcs-en-ciel. | ![Rafting extrême](docs/captures/rafting_x.jpg) |
 | **Canyoning : le gouffre aux cristaux.** Sauts, rappel géant et une tyrolienne de cent mètres. | ![Canyoning extrême](docs/captures/canyoning_x.jpg) |
 
-Après le compte à rebours, passez dans les portes de lumière, à droite, à gauche et même en plein vol. Une porte manquée coûte 5 secondes. À l'arrivée, le temps donne une médaille d'or, d'argent ou de bronze, et le jeu garde votre record sur chaque parcours.
+Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire les consignes. Après le compte à rebours, passez dans les portes de lumière, à droite, à gauche et même en plein vol. Une porte manquée coûte 5 secondes. À l'arrivée, le temps donne une médaille d'or, d'argent ou de bronze, et le jeu garde votre record sur chaque parcours.
 
 | | |
 | --- | --- |
@@ -44,9 +46,18 @@ Après le compte à rebours, passez dans les portes de lumière, à droite, à g
 
 ## Installer
 
-**Sur PC.** Lancez votre casque (SteamVR, Quest Link ou Virtual Desktop), puis `BaladeFeerique_PCVR.exe`. Sans casque, le jeu s'ouvre dans une fenêtre. Le fichier n'a pas de signature payante : Windows peut afficher un avertissement au premier lancement.
+**Sur PC.** Lancez d'abord le logiciel de votre casque (SteamVR, Quest Link ou Virtual Desktop), puis `BaladeFeerique_PCVR.exe`. Sans casque, le jeu s'ouvre dans une fenêtre.
 
-**Sur Quest 2 ou Quest 3.** Le casque doit être en mode développeur. Installez l'APK avec [SideQuest](https://sidequestvr.com), ou avec la commande `adb install BaladeFeerique_Quest.apk`. Le jeu se trouve ensuite dans la bibliothèque, dans « Sources inconnues ». Si une ancienne version est déjà installée, retirez-la d'abord.
+- Windows peut afficher « Windows a protégé votre ordinateur », car le fichier n'a pas de signature payante. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
+- Si le jeu s'ouvre à l'écran alors que votre casque est branché (le menu le signale), fermez-le. Vérifiez que SteamVR, Quest Link ou Virtual Desktop est lancé et choisi comme moteur OpenXR dans ses réglages, puis relancez le jeu.
+
+**Sur Quest 2 ou Quest 3.** Le casque doit être en mode développeur. Les deux premières étapes ne se font qu'une fois.
+
+1. Créez un compte développeur Meta et faites-le vérifier ([marche à suivre de Meta, en anglais](https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/)). Il faut avoir au moins 18 ans.
+2. Dans l'application Meta Horizon du téléphone, ouvrez les paramètres de votre casque et activez le mode développeur.
+3. Branchez le casque au PC avec un câble USB. Dans le casque, autorisez le débogage USB.
+4. Si une ancienne version du jeu est déjà installée, retirez-la du casque. **Vos records et vos réglages sont alors effacés.**
+5. Installez `BaladeFeerique_Quest.apk` avec [SideQuest](https://sidequestvr.com). Le jeu se trouve ensuite dans la bibliothèque du casque, dans « Sources inconnues ».
 
 ## Commandes
 
@@ -55,14 +66,17 @@ Après le compte à rebours, passez dans les portes de lumière, à droite, à g
 | Kayak | Tenez la pagaie à deux mains et plongez les pales de chaque côté | Z Q S D ou les flèches |
 | Canoë | Une main en haut, une main en bas : plongez la pale et tirez l'eau | Z Q S D ou les flèches |
 | Rafting | Une rame dans chaque main : levez les poignées, poussez, recommencez | Z Q S D ou les flèches |
-| Canyoning | Stick gauche pour avancer, stick droit pour tourner. Nagez avec les bras, serrez la corde pour les rappels | Z Q S D ou les flèches |
+| Canyoning | Stick gauche pour avancer, stick droit pour tourner. Nagez la brasse avec les bras, serrez la corde pour les rappels | Z Q S D ou les flèches |
 
+- **Sans casque :** la souris fait regarder autour de soi, et tourner en canyoning. R remet la vue droite, Échap ouvre le menu.
+- **Menu :** bouton menu de la manette gauche (bouton B gauche sur l'Index). Pointez avec la manette et appuyez sur la gâchette.
 - **Tyrolienne :** avancez jusqu'au bord et saisissez la poignée.
 - **Se reposer :** en bateau, poussez le stick gauche et les coups de pagaie se font tout seuls.
-- **Menu :** bouton menu de la manette gauche (bouton B gauche sur l'Index), ou Échap. Pointez avec la manette et appuyez sur la gâchette.
+- **Aide au pilotage :** en bateau, la rivière redresse doucement la proue et vous éloigne des rives. Cette aide se coupe dans le menu.
+- **Vue :** elle se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ. À tout moment, gardez le stick droit enfoncé une demi-seconde, ou passez par le menu.
+- **Pause :** le jeu s'arrête de lui-même quand on retire le casque ou, sans casque, quand on passe à une autre fenêtre.
+- **Confort :** la vue ne penche jamais. Elle suit le cap du bateau, et monte ou descend avec l'eau : très peu en kayak et en canoë, davantage en rafting et dans les chutes. Un tunnel sombre se referme autour de la vue dans les passages vifs et pendant les chutes ; il se coupe dans le menu. Pour une première fois en VR, commencez par le kayak ou le canoë du mode Balade.
 - **Manettes prévues :** Quest, Rift, Pico, Index, Vive, Windows Mixed Reality, Reverb G2, Cosmos et Focus 3.
-- **Confort :** la vue suit seulement le cap du bateau, jamais le roulis des vagues. Un tunnel sombre se referme un peu dans les passages vifs et pendant les chutes (réglable). Pour une première fois en VR, commencez par le mode Balade.
-- **Vue :** elle se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ, et sur demande depuis le menu. Le jeu se met en pause quand on retire le casque.
 
 ## Où en est le jeu
 
