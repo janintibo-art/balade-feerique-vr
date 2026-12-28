@@ -165,7 +165,7 @@ func _poser() -> void:
 	if coque: coque.rotation = Vector3(assiette.x, 0, assiette.y)
 	if sillage and R:
 		var rel := (vit - R.courant(pos.x, -pos.z)).length()
-		sillage.set_shader_parameter("force", clampf(rel * 0.75 - 0.15, 0.0, 1.0))
+		sillage.set_shader_parameter("force", clampf(rel * 0.75 - 0.15, 0.0, 1.0) * (1.0 - smoothstep(0.05, 0.25, maxf(R.remous(-pos.z), R.remous(-pos.z - 3.0)))))   # plat, il serait tranche net par les vagues
 
 ## Chute libre des que l'eau se derobe, plongeon et rebond a l'arrivee.
 func _vertical(dt: float, eau: float) -> void:
