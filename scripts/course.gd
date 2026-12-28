@@ -97,7 +97,7 @@ func actualiser(dt: float, p: Vector3) -> bool:
 		var g: Dictionary = portes[i]; var n: Node3D = g.n; var m: StandardMaterial3D = g.m; n.rotation.z += dt * (0.5 if i == suivante else 0.2)
 		var pres := smoothstep(0.4, 3.4, float(g.s) - s) if g.etat == 0 else 1.0
 		if g.etat == 0:
-			var f := (1.55 + 0.45 * sin(_t * 5.0)) * (0.58 if Monde.mobile else 1.0) if i == suivante else (0.85 if Monde.mobile else 0.55)   # sans halo, trop vif vire au blanc
+			var f := (1.8 + 0.25 * sin(_t * 5.0)) * (0.58 if Monde.mobile else 1.0) if i == suivante else (0.85 if Monde.mobile else 0.55)   # sans halo, trop vif vire au blanc
 			m.albedo_color = Color(teinte.r * f, teinte.g * f, teinte.b * f, (0.96 if i == suivante else 0.55) * pres)
 		else:
 			g.t += dt; var f := clampf(1.0 - float(g.t) / 0.7, 0.0, 1.0); n.visible = f > 0.0
