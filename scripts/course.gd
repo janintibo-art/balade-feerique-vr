@@ -70,7 +70,7 @@ func _portes_canyon() -> void:
 
 func _fabriquer(p: Dictionary) -> void:
 	var s: float = p.s; var k := sqrt(1.0 + pow(R.dcx(s), 2.0)); var calme := R.eau_y(s - 14.0) - R.eau_y(s + 1.0) < 0.2 and maxf(maxf(R.remous(s), R.remous(s - 6.0)), R.remous(s - 12.0)) < 0.05
-	var n := Formes.porte(p.r, teinte, float(p.y) if calme else 0.0); var an: MeshInstance3D = n.get_node("Anneau")
+	var n := Formes.porte(p.r, teinte, float(p.y), calme); var an: MeshInstance3D = n.get_node("Anneau")
 	n.position = Vector3(R.cx(s) + float(p.e) * k, R.eau_y(s) + float(p.y), -s); n.rotation.y = atan2(-R.dcx(s), 1.0); add_child(n)
 	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.disable_fog = true; m.albedo_color = teinte; m.render_priority = 5
 	an.material_override = m; p["n"] = n; p["m"] = m; p["l"] = []

@@ -542,8 +542,8 @@ static func potence(portee: float, haut: float, corde: float) -> Node3D:
 	return r
 
 ## Porte de lumiere qui marque la fin de la balade.
-## eau : hauteur du centre au-dessus de l'eau calme (par defaut celle de l'arrivee), 0 = pas de reflet peint.
-static func porte(rayon: float, teinte: Color, eau := 1.6) -> Node3D:
+## haut : hauteur du centre au-dessus de l'eau (par defaut celle de l'arrivee) ; calme : l'eau est assez lisse pour un reflet peint.
+static func porte(rayon: float, teinte: Color, haut := 1.6, calme := true) -> Node3D:
 	var r := Node3D.new(); r.name = "Porte"; var g := Geo.new(); var pts := []; var ry := []
 	for k in 65:
 		var a := TAU * k / 64.0; pts.append(Vector3(cos(a) * rayon, sin(a) * rayon, 0)); ry.append(0.085)
@@ -563,8 +563,8 @@ static func porte(rayon: float, teinte: Color, eau := 1.6) -> Node3D:
 		for c in [-1.0, 1.0]: h.p(o * rayon, Vector3(-o.y, o.x, 0), Vector2(c, 0), Color.WHITE)
 		if k > 0: h.quad(i - 2, i - 1, i + 1, i)
 	var ruban := h.maillage()
-	for e: float in ([0.0, eau] if eau > 0.0 else [0.0]):
-		var ml := ShaderMaterial.new(); ml.shader = load("res://shaders/lueur_porte.gdshader"); ml.set_shader_parameter("teinte", teinte); ml.set_shader_parameter("eau", e); ml.render_priority = 4
+	for e: float in ([0.0, haut] if calme else [0.0]):
+		var ml := ShaderMaterial.new(); ml.shader = load("res://shaders/lueur_porte.gdshader"); ml.set_shader_parameter("teinte", teinte); ml.set_shader_parameter("eau", e); ml.set_shader_parameter("centre", haut); ml.render_priority = 4
 		var l := noeud(ruban, ml, "Reflet" if e > 0.0 else "Halo", false); l.extra_cull_margin = 2.0 * e + 1.0; r.add_child(l)
 	return r
 
