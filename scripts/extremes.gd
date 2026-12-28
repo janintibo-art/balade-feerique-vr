@@ -65,7 +65,7 @@ static func tous() -> Dictionary:
 		"soleil": Vector3(-27, 28, 0), "soleil_c": Color(1.0, 0.88, 0.70), "soleil_e": 2.2, "ambiante": Color(0.62, 0.68, 0.90), "ambiante_e": 0.72, "brume": Color(0.95, 0.76, 0.62), "brume_d": 0.0013,
 		"motes": [Color(1.0, 0.85, 0.5), Color(1.0, 0.95, 0.8), 0.040, 0.7, 0.10], "iles": 4, "cristaux": 0, "champignons": 0, "lanternes": 0, "cascades": 14, "arches": [160, 392, 640, 1010, 1420],
 		"piliers": 26, "mesas": true, "arcs": [[322, 13.0], [768, 14.0], [1272, 17.0]], "tunnels": [[1030, 1084, 12.0]], "voute": [Color(0.20, 0.07, 0.05), Color(0.72, 0.38, 0.24), Color(1.0, 0.62, 0.28), 0.35],
-		"couleur": Color(0.78, 0.34, 1.0), "medailles": [308.0, 352.0], "portes": {"8": 6.0},   # le courant porte vers la rive droite
+		"couleur": Color(0.78, 0.34, 1.0), "medailles": [308.0, 352.0], "portes": {"6": 2.8, "8": 6.0},   # le courant porte vers la rive droite ; juste avant la 6, un rocher renvoie vers la gauche
 	},
 	"canyoning_x": {
 		"genre": "canyoning", "extreme": true, "titre": "Canyoning", "lieu": "Le gouffre aux cristaux", "ambiance": "Rappel géant, tyrolienne et bassins de lumière",

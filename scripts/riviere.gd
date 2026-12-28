@@ -136,7 +136,7 @@ func sol(x: float, s: float) -> float:
 var _rives := {}
 ## Hauteur du sol au bord exact de la riviere, au-dessus de l'eau, d'un cote (1 = droite) : relevee tous les metres, une seule fois.
 func rive(s: float, cote: float) -> float:
-	var i := floori(s); var h := [0.0, 0.0]
+	var i := floori(s); var h := [0.0, 0.0]; cote = 1.0 if cote > 0.0 else -1.0   # pile sur l'axe, le cote vaut zero
 	for k in 2:
 		var cle := (i + k) * 2 + int(cote > 0.0)
 		if not _rives.has(cle):
