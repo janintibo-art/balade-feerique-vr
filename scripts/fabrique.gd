@@ -336,6 +336,22 @@ func bande(pts: Array, lat: Vector3, w0: float, w1: float, nom: String, fondu :=
 func embrun(p: Vector3, taille: float) -> void:
 	var m := Marker3D.new(); m.position = p; m.set_meta("taille", taille); ajoute(m, "Embrun"); m.add_to_group("embrun", true)
 
+## L'eau quitte la derniere marche dans son elan et retombe au bord de la riviere, au lieu de se coucher sur la rive comme une nappe.
+## pts : trace qui suit le sol, un point tous les 0,8 m depuis 27 m de la rive. (La lave, elle, coule sur la rive.)
+func jaillir(pts: Array, s: float, cote: float) -> Array:
+	var t1 := passage(s, cote) + 0.45 if b.has("activites") else 0.25; var ye := R.eau_y(s); var k := pts.size() - 2; var out := []
+	while k > 6 and (pts[k].y - pts[k + 1].y < 0.9 or pts[k].y - ye < 3.5): k -= 1   # dans la derniere paroi
+	while k > 6 and pts[k - 1].y - pts[k].y > 0.75: k -= 1                           # sa levre
+	for essai in 4:   # la paroi avance parfois jusqu'a l'eau : le pied s'ecarte alors un peu plus du bord
+		var sec := pt(s, cote, t1).y - ye; var y1 := ye - 0.15 + (sec if sec > 0.0 and sec < 1.5 else 0.0); var gene := maxf(sec - 1.0, 0.0)
+		var x1 := 27.0 - 0.8 * k - t1; var h: float = pts[k].y - y1; var p := minf((pts[k - 1].y - pts[k].y) / 0.8 + 0.2, 0.45 * h / x1); out = pts.slice(0, k + 1)
+		for i in range(1, 16):
+			var x := x1 * pow(i / 15.0, 0.6); var q := pt(s, cote, t1 + x1 - x); var j := k + x / 0.8; var j0 := mini(int(j), pts.size() - 2); var sol := lerpf(pts[j0].y, pts[j0 + 1].y, j - j0) - 0.05
+			q.y = pts[k].y - p * x - (h - p * x1) * pow(x / x1, 2.0); gene = maxf(gene, sol - q.y if i < 15 else 0.0); out.append(Vector3(q.x, maxf(q.y, sol) if i < 14 else q.y, q.z))
+		if gene < 0.4: break
+		t1 -= 0.2
+	return out
+
 func cascades() -> void:
 	var sites := []
 	for g in R.gorges:
@@ -356,10 +372,11 @@ func cascades() -> void:
 			q.y = maxf(q.y, R.eau_y(s)) + 0.30
 			if pts.size() > 0: q.y = minf(q.y, pts[-1].y - 0.02)
 			pts.append(q); t -= 0.8
+		if not feu: pts = jaillir(pts, s, cote)
 		var l := rng.randf_range(3.4, 5.4); coulees[-1].append(l)
 		if feu: for q in range(0, pts.size(), 3): eclairer(pts[q] + Vector3.UP * 1.5, Vector3(2.6, 0.75, 0.16), 9.0)
 		bande(pts, tg, l * (0.45 if feu else 0.75), l * (0.8 if feu else 1.0), ("Lave%d" if feu else "Cascade%d") % n, false, m_lave if feu else m_casc); n += 1
-		var bas := pt(s, cote, -1.0); bas.y = R.eau_y(s) + 0.3; embrun(bas, 2.6)
+		var bas: Vector3 = pts[-1]; bas.y = maxf(R.sol(bas.x, s), R.eau_y(s)) + 0.3; embrun(bas, 2.6)
 	for c in R.chutes:
 		if c[2] < 6.0:
 			var s: float = c[0] + c[2]; embrun(Vector3(R.cx(s), R.eau_y(s) + 0.4, -s - 1.0), 2.4)
