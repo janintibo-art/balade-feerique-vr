@@ -56,11 +56,22 @@ func preparer(g: String, riv: Riviere, s0: float) -> void:
 	cap = atan2(-R.dcx(s0), 1.0); vit = R.courant(pos.x, s0) * 0.6
 	_poser()
 
+var _bords := {}
 ## Jusqu'ou le milieu du bateau peut s'ecarter de l'axe, d'un cote : 45 cm entre la coque et la rive, et jamais dans le pied d'une falaise, de la proue a la poupe.
-static func bord(riv: Riviere, q: Dictionary, s: float, cote: float) -> float:
-	var l := float(q.dl) + 0.4; var w := riv.demi_largeur(s) - 0.45
-	for d: float in [-l, 0.0, l]: w = minf(w, riv.pied(s + d, cote, -0.10) - 0.15)
-	return w - float(q.dw)
+func bord(s: float, cote: float) -> float:
+	var i := floori(s); return lerpf(_bord(i, cote), _bord(i + 1, cote), s - i)
+## Calcule une fois par metre. La limite se resserre de 30 cm par metre au plus : le bateau glisse le long de la paroi qui s'avance, sans coup sec.
+func _bord(i: int, cote: float) -> float:
+	var cle := i * 2 + int(cote > 0.0)
+	if not _bords.has(cle):
+		var l := 99.0
+		for d in range(-2, 17): l = minf(l, _libre(i + d, cote) + 0.30 * maxf(d - 2, 0.0))
+		for r in R.rochers:   # quand la coque ne passe pas entre un rocher et la rive, la limite mene du bon cote : avant, le bateau s'y coincait
+			var e := R.ecart(r.x, r.y) * cote; var m := float(r.z) * 1.05 + float(c.rayon)
+			if e > 0.0 and r.y > i - 2 and r.y < i + 24 and _libre(r.y, cote) - e < m + 0.4: l = minf(l, e - m * 1.05 + 0.30 * maxf(r.y - i, 0.0))
+		_bords[cle] = maxf(l, 0.2)
+	return _bords[cle]
+func _libre(s: float, cote: float) -> float: return minf(R.demi_largeur(s) - 0.45, R.pied(s, cote, -0.10) - 0.15) - float(c.dw)
 
 func avant() -> Vector3: return Vector3(-sin(cap), 0, -cos(cap))
 func droite() -> Vector3: return Vector3(cos(cap), 0, -sin(cap))
@@ -113,7 +124,7 @@ func avancer(dt: float, lames: Array) -> void:
 		if absf(dev) > 0.95: couple -= signf(dev) * (absf(dev) - 0.95) * 3.5
 	couple -= rot * float(c.amo)
 	# --- berges : l'eau repousse doucement
-	var e := R.ecart(pos.x, s); var lim := bord(R, c, s, signf(e)) - 0.10
+	var e := R.ecart(pos.x, s); var lim := bord(s, signf(e)) - 0.10
 	var tg := R.tangente(s); var lat := Vector3(-tg.z, 0, tg.x)
 	var pres := clampf((absf(e) - lim * 0.72) / maxf(lim * 0.28, 0.1), 0.0, 1.5)
 	acc -= lat * signf(e) * pres * pres * 2.4 * lerpf(0.5, 1.0, assistance)
@@ -135,13 +146,12 @@ func avancer(dt: float, lames: Array) -> void:
 	if tenu: acc = Vector3.ZERO; vit = Vector3.ZERO; couple = -rot * 2.0
 	vit += acc * dt; rot = clampf(rot + couple * dt, -1.4, 1.4)
 	pos.x += vit.x * dt; pos.z += vit.z * dt; cap = wrapf(cap + rot * dt, -PI, PI)
-	s = -pos.z; e = R.ecart(pos.x, s); lim = bord(R, c, s, signf(e))
+	s = -pos.z; e = R.ecart(pos.x, s); lim = bord(s, signf(e))
 	if absf(e) > lim:
 		var tt := sqrt(1.0 + pow(R.dcx(s), 2.0)); pos.x = R.cx(s) + signf(e) * lim * tt
-		var vn := vit.dot(lat) * signf(e)
-		if vn > 0.0:
-			vit -= lat * signf(e) * vn * 1.25
-			if vn > 0.5: choc.emit(clampf(vn / 2.5, 0.15, 1.0))
+		var vn := vit.dot(lat) * signf(e); var serre := clampf((absf(e) - lim) / dt - maxf(vn, 0.0), 0.0, 3.0)   # la rive se resserre : la vitesse suit
+		vit -= lat * signf(e) * maxf(vn + maxf(vn, 0.0) * 0.25 + serre, 0.0)
+		if vn > 0.5: choc.emit(clampf(vn / 2.5, 0.15, 1.0))
 	for r in ([] if fantome > 0.0 else R.rochers):
 		var d := Vector2(pos.x - r.x, pos.z + r.y); var mini_ := float(r.z) * 1.05 + float(c.rayon)
 		if d.length() < mini_ and d.length() > 0.001:

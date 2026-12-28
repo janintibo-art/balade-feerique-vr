@@ -109,6 +109,7 @@ func canyoning(a: Array, mode: String) -> void:
 		if c.etat == Canyon.E.MARCHE and c.nage() and not bord:
 			st = Vector2.ZERO; var ph := fposmod(t / 1.3, 1.0); var z := lerpf(-0.65, 0.05, ph / 0.55) if ph < 0.55 else lerpf(0.05, -0.65, (ph - 0.55) / 0.45); var y := -0.62 if ph < 0.55 else -0.25; h = [lb * Vector3(-0.25, y, z), lb * Vector3(0.25, y, z)]
 		elif c.etat == Canyon.E.RAPPEL or bord:
+			if c.etat == Canyon.E.RAPPEL: st = Vector2.ZERO   # stick lache : seules les mains font descendre
 			var ph := fposmod(t, 1.0); var q := fposmod(ph * 2.0, 1.0); var k := 0 if ph < 0.5 else 1; gr[k] = 1.0; incl = PI * 0.5; h[k] = lb * Vector3(-0.08 + 0.16 * k, lerpf(-0.55, 0.05, q), -0.35); h[1 - k] = lb * Vector3(0.08 - 0.16 * k, lerpf(0.05, -0.55, q), -0.35)
 		entree(0, "primary", st)
 		for k in 2: var w := j.base * Transform3D(lb * Basis(Vector3.RIGHT, incl), h[k]); pose(k, "grip", w); pose(k, "aim", w); entree(k, "grip", gr[k])

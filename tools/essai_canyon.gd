@@ -27,6 +27,7 @@ func _go() -> void:
 			elif j.vr and (c.etat == Canyon.E.RAPPEL or (c.type() in ["rappel", "tyrolienne"] and c.etat == Canyon.E.MARCHE)):
 				# main apres main : la main qui tient remonte pendant que l'autre redescend
 				var ph := fposmod(t / 1.0, 1.0); var h := 0 if ph < 0.5 else 1; var q := fposmod(ph * 2.0, 1.0)
+				if c.etat == Canyon.E.RAPPEL: j.o = Vector2.ZERO   # stick lache : seules les mains font descendre
 				j.gr = [1.0, 0.0] if h == 0 else [0.0, 1.0]; j.mains[h] = Vector3(-0.08 + 0.16 * h, lerpf(-0.55, 0.05, q), -0.35); j.mains[1 - h] = Vector3(0.08 - 0.16 * h, lerpf(0.05, -0.55, q), -0.35)
 			var o0 := c.oeil; c.temps = t; c.actualiser(dt)
 			if c.etat != av: journal.append("%s s=%.0f t=%.0f" % [["marche", "saut", "plongee", "accroche", "rappel", "glisse", "tyrolienne"][c.etat], -c.oeil.z, t]); av = c.etat
