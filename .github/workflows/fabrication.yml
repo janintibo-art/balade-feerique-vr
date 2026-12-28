@@ -138,9 +138,13 @@ jobs:
           path: build/android/BaladeFeerique_Quest.apk
           if-no-files-found: error
 
+  casque:
+    name: Casque virtuel
+    uses: ./.github/workflows/casque_virtuel.yml
+
   publication:
     name: Page de téléchargement
-    needs: [windows, essai-windows, quest]
+    needs: [windows, essai-windows, quest, casque]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -151,6 +155,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           path: paquets
+          pattern: BaladeFeerique-*   # sans les journaux et les photos du casque virtuel
           merge-multiple: true
 
       - name: Publier le .exe et le .apk
