@@ -128,20 +128,24 @@ func placer(t: Transform3D) -> void:
 	global_transform = base * (decal if vr else Transform3D.IDENTITY)
 	if not vr: cam.transform = Transform3D(Basis.from_euler(Vector3(tangage, cap, 0)), Vector3.ZERO)
 
+var _clique := false   # un clic plus court qu'une image (pave tactile, PC lent) echappe a is_mouse_button_pressed
 func _input(e: InputEvent) -> void:
 	if vr: return
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed: _clique = true
 	if e is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 		cap = wrapf(cap - e.relative.x * 0.0028, -PI, PI); tangage = clampf(tangage - e.relative.y * 0.0028, -1.4, 1.4)
 
 var _clic := 0.0   # depuis quand le stick droit est enfonce : un appui involontaire ne doit pas faire tourner la vue
 func _process(dt: float) -> void:
 	if vr: _veiller(dt); _clic = _clic + dt if manettes[1].is_button_pressed("primary_click") else 0.0
+	else: var q := get_viewport().get_visible_rect().size; cam.fov = clampf(rad_to_deg(2.0 * atan(1.28 * q.y / maxf(q.x, 1.0))), 78.0, 115.0)   # fenetre etroite : la vue s'elargit, et les quatre cartes du menu restent a l'ecran
 	fondu = move_toward(fondu, fondu_cible, dt * 2.2)
 	voile_m.set_shader_parameter("fondu", smoothstep(0.0, 1.0, fondu))
 	var tu := tunnel if vr and tunnel_actif else 0.0; voile_m.set_shader_parameter("tunnel", tu); voile.visible = fondu > 0.002 or tu > 0.01
 	_presse.clear()
 	for n in ["choisir_g", "choisir_d", "menu", "recentrer", "ax", "by"]:
 		var v := _etat(n); _presse[n] = v and not _avant.get(n, false); _avant[n] = v
+	_clique = false
 
 func _etat(n: String) -> bool:
 	if vr:
@@ -154,7 +158,7 @@ func _etat(n: String) -> bool:
 			"by": return manettes[1].is_button_pressed("by_button")
 		return false
 	match n:
-		"choisir_d": return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		"choisir_d": return _clique or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 		"menu": return Input.is_physical_key_pressed(KEY_ESCAPE)
 		"recentrer": return Input.is_physical_key_pressed(KEY_R)
 	return false

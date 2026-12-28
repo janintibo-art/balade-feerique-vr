@@ -1,5 +1,5 @@
 extends SceneTree
-# Cuit les decors : godot --headless --script tools/cuire.gd -- kayak
+# Cuit les decors : bash tools/tout.sh cuire kayak canoe (jamais avec --headless : sans carte graphique, les plantes sortiraient vides)
 func _init() -> void:
 	for cle in OS.get_cmdline_user_args():
 		var t := Time.get_ticks_msec()

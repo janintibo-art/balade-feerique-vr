@@ -18,6 +18,7 @@ var mains: Array = []
 var main_avant := [Vector3.ZERO, Vector3.ZERO]
 var tenue := [false, false]
 var descente := 0.0          # vitesse de rappel, pour le son
+var attend := 0.0            # depuis quand on pend a la corde sans descendre
 var glisse_v := 0.0
 var s_min := 1.0
 var distance := 0.0
@@ -120,7 +121,7 @@ func actualiser(dt: float) -> void:
 			var c: Array = R.chutes[idx]; var k := smoothstep(0.0, 1.0, t_etat / 1.7); var ty := type() == "tyrolienne"; var haut := _pendu(0.0) if ty else Vector3(_xr(idx), depart_acc.y - 0.25, -(float(c[0]) + float(c[2]) + PORTEE - 0.12))
 			if ty: k = smoothstep(0.0, 1.0, t_etat / 0.9)
 			oeil = depart_acc.lerp(haut, k) + Vector3.UP * sin(k * PI) * 0.12; tunnel = 0.35
-			if k >= 1.0: _va(E.TYRO if ty else E.RAPPEL); tyro_u = 0.0; tyro_v = 2.0; main_avant = [_mloc(0), _mloc(1)]
+			if k >= 1.0: _va(E.TYRO if ty else E.RAPPEL); tyro_u = 0.0; tyro_v = 2.0; attend = 0.0; main_avant = [_mloc(0), _mloc(1)]
 		E.RAPPEL:
 			var v := 0.0
 			if j.vr:
@@ -130,9 +131,12 @@ func actualiser(dt: float) -> void:
 					if tient and not tenue[k]: j.vibrer(k, 0.5, 0.04)
 					tenue[k] = tient; main_avant[k] = m
 					v = maxf(v, j.gachette(k) * 1.7 if j.gachette(k) > 0.25 else 0.0)
+				if j.stick(0).y > 0.5: v = maxf(v, 1.7)   # le stick a mene jusqu'a la corde, il sert aussi a descendre
 			else: v = 1.7 if j.stick(0).y > 0.3 or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) else 0.0
 			descente = lerpf(vit.y, clampf(v, 0.0, 2.6), 1.0 - exp(-8.0 * dt)); vit = Vector3(0, descente, 0)
-			oeil.y -= descente * dt; oeil.x = _xr(idx) + 0.05 * sin(temps * 1.1); tunnel = 0.25 * clampf(descente, 0, 1)
+			attend = attend + dt if descente < 0.1 else 0.0
+			if attend > 2.0: attend = -8.0; indice.emit("Descendez main après main\n(ou gardez la gâchette, ou poussez le stick gauche)" if j.vr else "Gardez la touche avancer pour descendre")   # suspendu sans bouger : la consigne revient
+			oeil.y -= descente * dt; oeil.x = _xr(idx) + 0.05 * sin(t_etat * 1.1); tunnel = 0.25 * clampf(descente, 0, 1)
 			if oeil.y < eau + 0.55: vit = tg * 0.5 + Vector3.DOWN * 0.9; plouf.emit(0.4, Vector3(oeil.x, eau, oeil.z)); _passer(); _va(E.PLONGEE)
 		E.GLISSE:
 			var c: Array = R.chutes[idx]; var pe := (R.eau_y(s - 0.4) - R.eau_y(s + 0.4)) / 0.8

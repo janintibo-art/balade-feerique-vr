@@ -80,6 +80,7 @@ func _noir() -> void:
 	while joueur.fondu < 0.999: await get_tree().process_frame
 
 func _nettoyer() -> void:
+	bulle_t = 0.0   # un conseil de la partie d'avant ne revient pas dans la suivante
 	for n in ["rapide", "corde"]: sons.regler(n, 0.0)
 	for n in [bateau, pagayeur, canyon, course, panneau, decor_menu, vie, porte]:
 		if is_instance_valid(n): n.queue_free()
@@ -93,6 +94,7 @@ func _charger(cle: String) -> void:
 		var ch := "res://mondes/%s.scn" % cle
 		ResourceLoader.load_threaded_request(ch)
 		while ResourceLoader.load_threaded_get_status(ch) == ResourceLoader.THREAD_LOAD_IN_PROGRESS: await get_tree().process_frame
+		var _tenu := ResourceLoader.load_threaded_get(ch)   # sans cet appel, Godot garde chaque monde visite en memoire, avec ses derniers reglages
 		monde = Monde.new(); add_child(monde); monde.charger(cle); Eclats.teinter(monde.b)
 		var pts := []
 		for m in get_tree().get_nodes_in_group("embrun"): if monde.is_ancestor_of(m): pts.append(m.global_position)
@@ -185,7 +187,7 @@ func _panneau_menu() -> void:
 		var cle: String = liste[k]; var a := deg_to_rad((k - 1.5) * 25.5); var t := Transform3D(Basis(Vector3.UP, -a), Vector3(sin(a) * rayon, -0.02, -cos(a) * rayon))
 		panneau.bouton(cle, bi[cle].titre, t, Vector2(0.98, 1.22), load("res://assets/vignettes/%s.jpg" % cle), "%s\n%s" % [bi[cle].lieu, bi[cle].ambiance])
 		if records.has(cle):
-			var re := Panneau.texte("Record  " + Course.temps(records[cle]), 0.050, METAUX[Course.medaille(cle, records[cle])]); re.position = Vector3(0, 0.53, 0.014); (panneau.boutons[-1].noeud as Node3D).add_child(re)
+			var re := Panneau.texte("Record  " + Course.temps(records[cle]), 0.050, METAUX[Course.medaille(cle, records[cle])], 0.0, 24); re.outline_modulate.a = 1.0; re.position = Vector3(0, 0.53, 0.014); (panneau.boutons[-1].noeud as Node3D).add_child(re)
 	# le choix du mode, au-dessus des cartes
 	for q in [["mode_balade", "Balade", -1.0, not ex], ["mode_extreme", "Extrême", 1.0, ex]]:
 		var n := panneau.bouton(q[0], q[1], Transform3D(Basis(Vector3.UP, -0.16 * q[2]), Vector3(0.41 * q[2], 0.755, -2.50)), Vector2(0.78, 0.17))
@@ -224,7 +226,7 @@ func _lancer(cle: String) -> void:
 		course = Course.new(); add_child(course); course.preparer(R, m, vie_couleur()); course.compte.connect(_compte); course.porte.connect(_porte)
 		if bateau: course.fixer(bateau.coque, CADRANS[m]); bateau.tenu = true; bateau.envol.connect(func() -> void: sons.jouer("envol", null, 0.55, randf_range(0.9, 1.1))); bateau.retombee.connect(_gerbe); _creer_embruns()
 	await _preparer_effets(); joueur.recentrer(true)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not joueur.vr and auto == Vector2.ZERO else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not joueur.vr and not absent and auto == Vector2.ZERO else Input.MOUSE_MODE_VISIBLE
 	joueur.fondu_cible = 0.0; etat = Etat.JEU; joueur.veille = Joueur.Veille.JEU
 	var gestes := {
 		"kayak": "Tenez la pagaie à deux mains et plongez les pales de chaque côté\n(ou poussez le stick gauche pour vous laisser porter)", "canoe": "Une main en haut, une main en bas : plongez la pale et tirez l'eau\n(ou poussez le stick gauche pour vous laisser porter)",
@@ -264,7 +266,8 @@ func _casque(porte_: bool) -> void:
 func _notification(q: int) -> void:
 	if joueur == null or joueur.vr or auto != Vector2.ZERO: return
 	if q == NOTIFICATION_APPLICATION_FOCUS_OUT: _casque.call_deferred(false)   # plus tard : pendant une annonce, add_child est refuse
-	elif q == NOTIFICATION_APPLICATION_FOCUS_IN: _casque.call_deferred(true)
+	elif q == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_casque.call_deferred(true); if panneau: panneau.ouverture = 0.0   # le clic qui ramene dans la fenetre n'appuie sur aucun bouton
 
 func _pause() -> void:
 	etat = Etat.PAUSE; bulle.visible = false; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; sons.regler("corde", 0.0)
@@ -287,6 +290,7 @@ func _petit_panneau(titre: String, sous: String, liste: Array) -> void:
 ## Le petit panneau se place devant le regard ; dans l'eau jusqu'au cou, il remonte pour ne pas tremper.
 func _placer_panneau() -> void:
 	if panneau == null or not panneau.has_meta("haut") or monde == null: return
+	if not joueur.vr: joueur.tangage = 0.0; joueur.placer(joueur.base)   # a l'ecran, qui regardait l'eau ou le ciel ne verrait pas le panneau
 	var h: float = panneau.get_meta("haut"); var o := joueur.cam.global_position; o.y += clampf(monde.R.eau_y(-o.z) + 0.08 + h * 0.5 - o.y, 0.0, 0.6)
 	panneau.global_transform = Transform3D(Basis(Vector3.UP, joueur.cam.global_transform.basis.get_euler().y), o); a_bord = joueur.base.affine_inverse() * panneau.global_transform
 
@@ -299,7 +303,7 @@ func _finir() -> void:
 	etat = Etat.FIN; bulle.visible = false; sons.jouer("fin", null, 0.8); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if course: _finir_course(); return
 	var m := int(duree / 60.0); var t := ("%d min %02d s" % [m, int(duree) % 60]) if m > 0 else "%d s" % int(duree)
-	_petit_panneau("Belle balade !", "%d lotus éveillés sur %d\n%s au fil de l'eau" % [vie.ouverts, vie.lotus.size(), t], [["menu", "Choisir une autre balade"], ["recommencer", "Refaire cette balade"]])
+	_petit_panneau("Belle balade !", "%d lotus éveillé%s sur %d\n%s au fil de l'eau" % [vie.ouverts, "s" if vie.ouverts > 1 else "", vie.lotus.size(), t], [["menu", "Choisir une autre balade"], ["recommencer", "Refaire cette balade"]])
 
 func _finir_course() -> void:
 	var t := course.total(); var avant: float = records.get(parcours, 0.0); var record := avant <= 0.0 or t < avant
@@ -389,6 +393,7 @@ func _process(dt0: float) -> void:
 			canyon.temps = monde.temps
 			if not retenu: canyon.actualiser(dt)
 			else: canyon.patienter(dt)
+			if canyon.etat in [Canyon.E.SAUT, Canyon.E.PLONGEE, Canyon.E.TYRO] or canyon.descente > 0.3: bulle_t = minf(bulle_t, 1.0)   # consigne obeie : elle s'efface
 			if course: course.suivre(dt, joueur)
 			sons.regler("corde", 0.30 if canyon.descente > 0.3 or canyon.etat == Canyon.E.TYRO else 0.0); if course: sons.regler("vent", 0.10 + clampf(canyon.allure() * 0.035, 0.0, 0.50))
 			var g := canyon.etat == Canyon.E.GLISSE; sons.regler("rapide", 0.7 if g else 0.0)

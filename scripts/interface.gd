@@ -37,8 +37,8 @@ func bouton(id: String, t: String, pos: Transform3D, taille: Vector2, image: Tex
 		var l := texte(t, _corps(t, taille)); l.position.z = 0.006; n.add_child(l)
 		boutons.append({"id": id, "noeud": n, "mat": p.material_override, "taille": taille, "texte": l, "e": 0.0})
 	else:
-		var l := texte(t, 0.092); l.position = Vector3(0, -taille.y * 0.5 + 0.262, 0.012); n.add_child(l)
-		var s := texte(sous, 0.038, Color(1.0, 0.90, 0.78), taille.x - 0.10, 7); s.position = Vector3(0, -taille.y * 0.5 + 0.112, 0.012); n.add_child(s)
+		var l := texte(t, 0.092, Color(1, 0.98, 0.93), 0.0, 24); l.position = Vector3(0, -taille.y * 0.5 + 0.262, 0.012); n.add_child(l)   # contour large : le bas des images peut etre blanc d'ecume
+		var s := texte(sous, 0.038, Color(1.0, 0.90, 0.78), taille.x - 0.10, 24); s.outline_modulate.a = 1.0; s.position = Vector3(0, -taille.y * 0.5 + 0.112, 0.012); n.add_child(s)
 		boutons.append({"id": id, "noeud": n, "mat": p.material_override, "taille": taille, "texte": l, "e": 0.0})
 	return n
 

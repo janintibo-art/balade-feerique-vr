@@ -51,13 +51,14 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 - Windows peut afficher « Windows a protégé votre ordinateur », car le fichier n'a pas de signature payante. Cliquez sur « Informations complémentaires », puis sur « Exécuter quand même ».
 - Si le jeu s'ouvre à l'écran alors que votre casque est branché (le menu le signale), fermez-le. Vérifiez que SteamVR, Quest Link ou Virtual Desktop est lancé et choisi comme moteur OpenXR dans ses réglages, puis relancez le jeu.
 
-**Sur Quest 2 ou Quest 3.** Le casque doit être en mode développeur. Les deux premières étapes ne se font qu'une fois.
+**Sur Quest 2 ou Quest 3.** Le casque doit être en mode développeur, et il faut un ordinateur. Les trois premières étapes ne se font qu'une fois.
 
 1. Créez un compte développeur Meta et faites-le vérifier ([marche à suivre de Meta, en anglais](https://developers.meta.com/horizon/documentation/native/android/mobile-device-setup/)). Il faut avoir au moins 18 ans.
 2. Dans l'application Meta Horizon du téléphone, ouvrez les paramètres de votre casque et activez le mode développeur.
-3. Branchez le casque au PC avec un câble USB. Dans le casque, autorisez le débogage USB.
-4. Si une ancienne version du jeu est déjà installée, retirez-la du casque. **Vos records et vos réglages sont alors effacés.**
-5. Installez `BaladeFeerique_Quest.apk` avec [SideQuest](https://sidequestvr.com). Le jeu se trouve ensuite dans la bibliothèque du casque, dans « Sources inconnues ».
+3. Sur l'ordinateur, ouvrez la [page d'installation de SideQuest](https://sidequestvr.com/setup-howto) (en anglais) et installez l'application pour ordinateur (« SideQuest desktop app », aussi appelée « Advanced Installer »).
+4. Ouvrez SideQuest et branchez le casque avec un câble USB. Dans le casque, autorisez le débogage USB. Les boutons à utiliser sont en haut de la fenêtre de SideQuest : leur nom s'affiche quand on passe la souris dessus.
+5. Si une ancienne version du jeu est déjà installée, retirez-la : bouton « Currently installed apps », roue dentée du jeu, puis « Uninstall App ». **Vos records et vos réglages sont alors effacés.**
+6. Cliquez sur le bouton « Install APK file from folder on computer » et choisissez `BaladeFeerique_Quest.apk`. Le jeu se trouve ensuite dans la bibliothèque du casque, dans « Sources inconnues ».
 
 ## Commandes
 
@@ -71,12 +72,12 @@ Au premier départ de chaque parcours, vous avez environ 7 secondes pour lire le
 - **Sans casque :** la souris fait regarder autour de soi, et tourner en canyoning. R remet la vue droite, Échap ouvre le menu.
 - **Menu :** bouton menu de la manette gauche (bouton B gauche sur l'Index). Pointez avec la manette et appuyez sur la gâchette.
 - **Tyrolienne :** avancez jusqu'au bord et saisissez la poignée.
-- **Se reposer :** en bateau, poussez le stick gauche et les coups de pagaie se font tout seuls.
+- **Se reposer :** en bateau, poussez le stick gauche et les coups de pagaie se font tout seuls. En rappel, le stick gauche fait aussi descendre le long de la corde.
 - **Aide au pilotage :** en bateau, la rivière redresse doucement la proue et vous éloigne des rives. Cette aide se coupe dans le menu.
 - **Vue :** elle se recentre d'elle-même quand on met le casque ou qu'on s'assoit au départ. À tout moment, gardez le stick droit enfoncé une demi-seconde, ou passez par le menu.
 - **Pause :** le jeu s'arrête de lui-même quand on retire le casque ou, sans casque, quand on passe à une autre fenêtre.
 - **Confort :** la vue ne penche jamais. Elle suit le cap du bateau, et monte ou descend avec l'eau : très peu en kayak et en canoë, davantage en rafting et dans les chutes. Un tunnel sombre se referme autour de la vue dans les passages vifs et pendant les chutes ; il se coupe dans le menu. Pour une première fois en VR, commencez par le kayak ou le canoë du mode Balade.
-- **Manettes prévues :** Quest, Rift, Pico, Index, Vive, Windows Mixed Reality, Reverb G2, Cosmos et Focus 3.
+- **Manettes prévues :** Quest, Rift, Pico, Index, Vive, Windows Mixed Reality, Reverb G2, Cosmos et Focus 3. Sur les manettes Vive, les pavés tactiles remplacent les sticks, et la vue se recentre depuis le menu.
 
 ## Où en est le jeu
 
